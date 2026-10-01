@@ -11,10 +11,10 @@
     "thinking": false
   },
   "answer_model": "mlx-community/Qwen3-4B-Instruct-2507-4bit@50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b",
-  "approval_date": null,
+  "approval_date": "2026-09-28T23:04:34Z",
   "approval_scope": "download exact pinned public artifacts from Hugging Face and run all inference in process; send no benchmark data to model endpoints",
-  "approval_source": "Pending approval for corrected harness using the pinned MLX-LM greedy sampler; prior receipt and failed attempts are recorded.",
-  "approved": false,
+  "approval_source": "User approved the corrected exact local-only DMS-13 run in chat on 2026-09-28.",
+  "approved": true,
   "budgets_history_tokens": [
     8192,
     16384,
