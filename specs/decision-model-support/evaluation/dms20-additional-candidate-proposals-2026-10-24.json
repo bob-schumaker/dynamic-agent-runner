@@ -10,16 +10,19 @@
       },
       "device": "cpu",
       "display_name": "Von 1.2.0",
-      "evaluation_matrix": "dms20-von-cpu-matrix.json",
-      "evaluation_output": "dms20-von-cpu-run-2026-10-24/evaluation.json",
+      "evaluation_matrix": "dms20-von-cpu-rerun-matrix-2026-10-25.json",
+      "evaluation_output": "dms20-von-cpu-rerun-2026-10-25/evaluation.json",
+      "historical_evaluation_matrix": "dms20-von-cpu-matrix.json",
+      "historical_evaluation_output": "dms20-von-cpu-run-2026-10-24/evaluation.json",
       "id": "von-1.2.0",
       "model": {
         "id": "wfzyx/von",
         "revision": "5df8185a4f2327ad0a7cd117cc4f701ac557b9ae"
       },
-      "next_step": "Completed; see the separately approved DMS-20 Von CPU matrix, evaluation, and run receipt.",
+      "next_step": "Fresh rerun completed; see the dated matrix, approval, preflight, run receipt, evaluation, and measurements.",
       "precision": "fp32",
-      "prior_evidence": "Von has separate DMS-14 results; those scores are not DMS-20 results and must not be carried into this evaluation.",
+      "prior_evidence": "DMS-14 results remain separate. This DMS-20 rerun freshly inferred all 684 frozen inputs in both option orders; its predictions match the earlier DMS-20 rescore artifact by digest, but its timing is freshly measured.",
+      "rerun_receipt": "dms20-von-cpu-rerun-receipt-2026-10-25.json",
       "runtime_source": "evaluation/dms14-matrix.json row von-cpu",
       "source": {
         "id": "wfzyx/von",

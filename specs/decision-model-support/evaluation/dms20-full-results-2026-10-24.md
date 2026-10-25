@@ -28,11 +28,12 @@ Per-decision timing is mean latency in milliseconds.
 | Jev-Style-2B-Decision-v3 MLX BF16 | 0.75202 | 130.312 | 0 | Yes |
 | Jev-Style-2B-Decision-v3 MLX 8-bit | 0.75105 | 121.561 | 0 | Yes |
 | Jev-Style-0.8B-Decision-v3 MLX 8-bit | 0.65506 | 56.536 | 0 | No |
-| Von 1.2.0 CPU | 0.69263 | 117.432* | 0 | No |
+| Von 1.2.0 CPU | 0.69263 | 118.428 | 0 | No |
 
-* Von reused the exact-input DMS-14 predictions because normalized input and
-  label digests match; timing is from the historical DMS-14 run on an earlier
-  host, so it is not a current-host timing measurement.
+Von was freshly rerun on all frozen DMS-20 inputs in canonical and reversed
+option order. It produced 1,368 valid predictions with no choice flips. The
+fresh prediction file matches the earlier DMS-20 rescore artifact by digest;
+the timing shown here is from the fresh run on the current host.
 
 Nimble linear attention produced non-finite logits and 1,368 invalid outputs.
 Strands MPS BF16 produced 16 failed outputs; D1A 8-bit produced 18 failures,
@@ -57,6 +58,10 @@ Kev receipt; completed variant outcomes are listed here.
 Evidence: original DMS-20 run under `dms20-run-2026-10-22/`; candidate follow-up
 report `dms20-followup-evaluation-2026-10-23.json`; optimization result addenda
 and per-row run receipts in this directory; Von evidence in
-`dms20-von-cpu-run-2026-10-24/`; Jev-Style matrix, measurements, predictions,
-and evaluation under `dms20-jevstyle-mlx-run-2026-10-24/`. The original
-matrices and baseline results remain unchanged.
+`dms20-von-cpu-rerun-matrix-2026-10-25.json`,
+`dms20-von-cpu-rerun-receipt-2026-10-25.json`, and
+`dms20-von-cpu-rerun-2026-10-25/`; the prior rescore-only Von record remains
+under `dms20-von-cpu-run-2026-10-24/`. Jev-Style matrix, measurements,
+predictions, and evaluation are under
+`dms20-jevstyle-mlx-run-2026-10-24/`. The original matrices and baseline
+results remain unchanged.

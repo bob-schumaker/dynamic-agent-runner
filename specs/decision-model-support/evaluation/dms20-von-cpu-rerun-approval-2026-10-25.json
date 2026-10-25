@@ -1,0 +1,15 @@
+{
+  "approval_scope": "Fresh in-process CPU FP32 inference for the single pinned Von 1.2.0 row over all 684 frozen DMS-20 inputs in canonical and reversed option order, then score with the frozen DMS-20 evaluator. Stage only the exact model, source, and runtime pins below; do not use previous predictions or substitute artifacts.",
+  "approval_source": "User request on 2026-10-25: rerun the Von DMS-20 row.",
+  "approved": true,
+  "corpus_manifest_sha256": "de2a00505e956a053a7e893e473410b8686a5da0335fc11e980e862e63c6042e",
+  "gold_label_sha256": "cc303cd2249030cde24814cf8790bd16736e1cc6c2bf22f8add5ae027bfff9ec",
+  "matrix_path": "specs/decision-model-support/evaluation/dms20-von-cpu-rerun-matrix-2026-10-25.json",
+  "matrix_sha256": "37f8e10f33d615ac3a4c868e2c5bc89f16cf457e4edb0f6428f5af19dd37fa20",
+  "normalized_input_sha256": "1db045914bcbc93bc4fe8bfca6e4e5e1eda505e5e258bb8ea923d99a19054148",
+  "prior_predictions_reuse": false,
+  "runnable_cohort": [
+    "von-1.2.0-cpu"
+  ],
+  "setup_scope": "May install the exact pinned Python/runtime from the pinned Von source lock and download only the SHA-256-pinned Von artifacts listed in this matrix. No other model artifacts or inference runs are approved."
+}
