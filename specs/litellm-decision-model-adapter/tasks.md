@@ -50,7 +50,7 @@ Status: Approved; ready to execute under the stated gates
     maxima/minimums, supported mode/use checks, and pre-dispatch rejection.
     These tests do not require response mapping or a successful SDK call.
 
-- [ ] T002 [P] [docs] Create the route compatibility record at
+- [x] T002 [P] [docs] Create the route compatibility record at
   `specs/litellm-decision-model-adapter/compatibility.md`.
   - Spec: exact route compatibility record; unverified routes are not admitted
   - Plan: Affected Areas; Domain and Integration Boundaries; Risks and
