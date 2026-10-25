@@ -1,0 +1,19 @@
+{
+  "approval_scope": "One approval for the three requested Jev-Style DMS-20 rows: 2B v3 BF16, 2B v3 8-bit, and 0.8B v3 MLX 8-bit; bind the frozen corpus, protocol, exact artifacts, runtime, runner, and host resource floors.",
+  "approved": true,
+  "approved_by": "User instruction in this session: run both model comparisons\u20142B v3 with 0.8B v3, and 2B v3 BF16 with 8-bit.",
+  "approved_on": "2026-10-24",
+  "artifact_digest_source": "SHA-256 values were read from exact-revision Hugging Face LFS metadata for weight files and computed from exact-revision resolve responses for non-LFS files. The runner verifies file sizes and SHA-256 values after staging and before model load.",
+  "corpus_manifest_sha256": "de2a00505e956a053a7e893e473410b8686a5da0335fc11e980e862e63c6042e",
+  "dispositions": {
+    "jev-style-08b-v3-mlx-8bit": "selected",
+    "jev-style-2b-v3-mlx-8bit": "selected",
+    "jev-style-2b-v3-mlx-bf16": "selected"
+  },
+  "matrix_sha256": "8488da041c31cc941ffa6784770e398aa53ad885e12c688db16d10a6098aca74",
+  "runnable_cohort": [
+    "jev-style-2b-v3-mlx-bf16",
+    "jev-style-2b-v3-mlx-8bit",
+    "jev-style-08b-v3-mlx-8bit"
+  ]
+}

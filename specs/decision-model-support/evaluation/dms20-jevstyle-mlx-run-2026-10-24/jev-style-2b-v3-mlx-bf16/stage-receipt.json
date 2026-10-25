@@ -1,0 +1,102 @@
+{
+  "candidate_id": "jev-style-2b-v3-mlx-bf16",
+  "repository": "chaoliangUNSW/Jev-Style-2B-Decision-v3-MLX",
+  "resource_preflight": {
+    "after_stage": {
+      "free_disk_bytes": 33130037248,
+      "free_memory_bytes_estimate": 30537217474
+    },
+    "before_stage": {
+      "free_disk_bytes": 33130450944,
+      "free_memory_bytes_estimate": 30537217474
+    }
+  },
+  "revision": "b86e4cbc6f420f5d7d1691299d62db272934ebf4",
+  "verified_artifacts": [
+    {
+      "path": "jev_style_decision_mlx.py",
+      "sha256": "025daab9b374d740e743c519bd3aa3385791e08c81f4515b2ae525af57788030",
+      "size_bytes": 54020
+    },
+    {
+      "path": "readout_config.json",
+      "sha256": "4af0d578c9126d4eb1a545b6e576e0a49a967243a47b8e99e3555f081fdaa1de",
+      "size_bytes": 2031
+    },
+    {
+      "path": "release_config.json",
+      "sha256": "eddb00c6bf6682f3f62d0c69ffa3ef3820454abd8bea092c7ecddece55f5b551",
+      "size_bytes": 17829
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "0c82f67f6c60dfb89005af05cc7f717c6f03bc91ac95fdd230f53d0ec75b65e3",
+      "size_bytes": 7283
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a",
+      "size_bytes": 11544
+    },
+    {
+      "path": "NOTICE",
+      "sha256": "39ce15275bd1433d18dd09066e9045529a3c7f1a8c3e761d3f318041167e9fed",
+      "size_bytes": 2664
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "sha256": "55ade7a70bb6bfcb8f0a8e9f4aef9222cde16c8bb44b6135aab6f929c706cbc5",
+      "size_bytes": 2146
+    },
+    {
+      "path": "config.json",
+      "sha256": "1dd31077b37706dc40e1bbddedf5eeba3e50e1d3c85d1fe34bfd5957a8d6ad14",
+      "size_bytes": 2000
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "2dd1d057db2c4f0d906e3665745e85d4647be032e1ffd2cc94cea2db2104c329",
+      "size_bytes": 479
+    },
+    {
+      "path": "bf16/config.json",
+      "sha256": "1dd31077b37706dc40e1bbddedf5eeba3e50e1d3c85d1fe34bfd5957a8d6ad14",
+      "size_bytes": 2000
+    },
+    {
+      "path": "bf16/generation_config.json",
+      "sha256": "62153eb6c69f2e1f426beaa8002b7186437e949c7588167085df14e10e9c0a73",
+      "size_bytes": 116
+    },
+    {
+      "path": "bf16/model.safetensors.index.json",
+      "sha256": "d49d69fd9257879080337533c6051a14ff4f561a79b9f70d8bdb74e47444a306",
+      "size_bytes": 28024
+    },
+    {
+      "path": "bf16/model.safetensors",
+      "sha256": "00629c8d17ea115c21c3fc0d6ddc5d4aa02887343a8ff3b3cf79ab197624d574",
+      "size_bytes": 3763691755
+    },
+    {
+      "path": "bf16/tokenizer.json",
+      "sha256": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523",
+      "size_bytes": 19989325
+    },
+    {
+      "path": "bf16/tokenizer_config.json",
+      "sha256": "95c557768e6b88a7128befc7bfd3c7de50e5d51af9b8b33a9f4dee0e04f99679",
+      "size_bytes": 1161
+    },
+    {
+      "path": "bf16/chat_template.jinja",
+      "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
+      "size_bytes": 7755
+    },
+    {
+      "path": "bf16/macjev_norms_fp32.safetensors",
+      "sha256": "a30e1a72d02598b405978c0eff08c3bfca3b523fa0b3d4b4c80d2a185e0b8081",
+      "size_bytes": 420112
+    }
+  ]
+}

@@ -30,8 +30,75 @@
         "id": "wfzyx/von",
         "revision": "5df8185a4f2327ad0a7cd117cc4f701ac557b9ae"
       }
+    },
+    {
+      "device": "mlx",
+      "display_name": "Jev-Style-2B-Decision-v3 MLX BF16",
+      "eligible_alternates": [
+        {
+          "precision": "8bit",
+          "reported_weight_size_gb": 2.0
+        }
+      ],
+      "evaluation_matrix": "dms20-jevstyle-mlx-matrix.json",
+      "evaluations": [
+        {
+          "evaluation_output": "dms20-jevstyle-mlx-run-2026-10-24/evaluation.json",
+          "id": "jev-style-2b-v3-mlx-bf16"
+        },
+        {
+          "evaluation_output": "dms20-jevstyle-mlx-run-2026-10-24/evaluation.json",
+          "id": "jev-style-2b-v3-mlx-8bit"
+        }
+      ],
+      "id": "jev-style-2b-decision-v3-mlx-bf16",
+      "license": "apache-2.0",
+      "model": {
+        "id": "chaoliangUNSW/Jev-Style-2B-Decision-v3-MLX",
+        "revision": "b86e4cbc6f420f5d7d1691299d62db272934ebf4"
+      },
+      "next_step": "Completed; see the separately approved DMS-20 Jev-Style matrix, per-row outputs, and paired evaluation.",
+      "precision": "bf16",
+      "prior_evidence": "DecisionEval lists this as an MLX build of the 1.9B Jev-Style-2B-Decision-v3 typed-decision model. Upstream reports BF16 and 8-bit MLX format parity checks; these are not DMS-20 results.",
+      "reported_weight_size_gb": 3.76,
+      "screening_note": "The Hub repository contains bf16/ and 8bit/ folders plus the MLX runtime; both precision folders were evaluated under the same frozen DMS-20 protocol.",
+      "source": {
+        "id": "chaoliangUNSW/Jev-Style-2B-Decision-v3-MLX",
+        "revision": "b86e4cbc6f420f5d7d1691299d62db272934ebf4"
+      },
+      "status": "evaluated",
+      "tokenizer": {
+        "id": "chaoliangUNSW/Jev-Style-2B-Decision-v3-MLX",
+        "revision": "b86e4cbc6f420f5d7d1691299d62db272934ebf4"
+      }
+    },
+    {
+      "device": "mlx",
+      "display_name": "Jev-Style-0.8B-Decision-v3 MLX 8-bit",
+      "evaluation_matrix": "dms20-jevstyle-mlx-matrix.json",
+      "evaluation_output": "dms20-jevstyle-mlx-run-2026-10-24/evaluation.json",
+      "id": "jev-style-08b-decision-v3-mlx-8bit",
+      "license": "apache-2.0",
+      "model": {
+        "id": "chaoliangUNSW/Jev-Style-0.8B-Decision-v3-MLX",
+        "revision": "1235ccd1c95d5228a07616cd7e323c9e0532c1dc"
+      },
+      "next_step": "Completed; see the separately approved DMS-20 Jev-Style matrix, per-row outputs, and paired evaluation.",
+      "precision": "8bit",
+      "prior_evidence": "Previously evaluated as an MLX 8-bit profile in DMS-12; that result is not a DMS-20 result.",
+      "reported_memory_bytes": 1161052160,
+      "screening_note": "The exact revision-pinned MLX 8-bit artifact was evaluated under the frozen DMS-20 protocol; DMS-12 results remain separate.",
+      "source": {
+        "id": "chaoliangUNSW/Jev-Style-0.8B-Decision-v3-MLX",
+        "revision": "1235ccd1c95d5228a07616cd7e323c9e0532c1dc"
+      },
+      "status": "evaluated",
+      "tokenizer": {
+        "id": "chaoliangUNSW/Jev-Style-0.8B-Decision-v3-MLX",
+        "revision": "1235ccd1c95d5228a07616cd7e323c9e0532c1dc"
+      }
     }
   ],
-  "scope": "Additional candidate leads for a separately frozen DMS-20 evaluation; preserve all approved DMS-20 matrices and results.",
-  "status": "evaluated in separate approved matrix"
+  "scope": "Additional DMS-20 candidate leads and evaluations; preserve all approved DMS-20 matrices and results.",
+  "status": "Jev-Style and Von rows evaluated in separate approved matrices"
 }
