@@ -162,7 +162,7 @@ Status: Approved; ready to execute under the stated gates
     unredacted provider error); 8 passed, including async cancellation and
     executor lifecycle cases; 277 were deselected.
 
-- [ ] T007 [implementation] Implement deadline forwarding and redacted
+- [x] T007 [implementation] Implement deadline forwarding and redacted
   provider-error handling in the adapter, preserving executor lifecycle
   ownership.
   - Spec: deadline, cancellation, credential secrecy, redaction, and no
@@ -183,7 +183,10 @@ Status: Approved; ready to execute under the stated gates
     ```
 
   - Evidence: lifecycle/error test selection passes without changing executor
-    cancellation behavior or introducing retries/fallbacks
+    cancellation behavior or introducing retries/fallbacks. LiteLLM 1.106.3
+    results: selector 11 passed, 277 deselected; full adapter file 41 passed.
+    Provider exceptions are raised as a fixed `ModelExecutionError` without
+    cause or context; async `CancelledError` remains uncaught.
 
 - [ ] T008 [validation] Run final checks and record evidence in
   `specs/litellm-decision-model-adapter/validation.md`.

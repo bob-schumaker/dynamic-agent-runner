@@ -7,6 +7,7 @@ import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
+import time
 from typing import Any, Literal
 
 import litellm
@@ -26,6 +27,7 @@ from dynamic_agent_runner.decision_models import (
     DecisionScoreSemantics,
     validate_decision_request,
 )
+from dynamic_agent_runner.errors import ModelExecutionError
 from litellm.types.decisions import (
     ChoiceAnswer,
     DecisionsResponse,
@@ -160,14 +162,64 @@ class LiteLLMDecisionAdapter:
         payload = self.build_request(request)
         if self._route_profile.call_mode == "async":
             return self._decide_async(request, payload)
-        response = self._call(**payload)
+        timeout = _remaining_timeout(request)
+        response = _call_provider(self._call, _call_kwargs(payload, timeout))
         return _map_response(response, request, self._profile)
 
     async def _decide_async(
         self, request: DecisionModelRequest, payload: Mapping[str, object]
     ) -> DecisionModelResult:
-        response = await self._call(**payload)
+        timeout = _remaining_timeout(request)
+        response = await _call_provider_async(
+            self._call, _call_kwargs(payload, timeout)
+        )
         return _map_response(response, request, self._profile)
+
+
+def _remaining_timeout(request: DecisionModelRequest) -> float | None:
+    limits = request.execution_limits
+    deadline = limits.deadline_monotonic if limits is not None else None
+    if deadline is None:
+        return None
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise DecisionModelContractError("decision deadline has expired")
+    return remaining
+
+
+def _call_kwargs(
+    payload: Mapping[str, object], timeout: float | None
+) -> dict[str, object]:
+    kwargs = dict(payload)
+    if timeout is not None:
+        kwargs["timeout"] = timeout
+    return kwargs
+
+
+def _call_provider(call: Callable[..., object], kwargs: Mapping[str, object]) -> object:
+    failed = False
+    response: object = None
+    try:
+        response = call(**kwargs)
+    except Exception:
+        failed = True
+    if failed:
+        raise ModelExecutionError("LiteLLM decision call failed") from None
+    return response
+
+
+async def _call_provider_async(
+    call: Callable[..., Any], kwargs: Mapping[str, object]
+) -> object:
+    failed = False
+    response: object = None
+    try:
+        response = await call(**kwargs)
+    except Exception:
+        failed = True
+    if failed:
+        raise ModelExecutionError("LiteLLM decision call failed") from None
+    return response
 
 
 def _map_response(
