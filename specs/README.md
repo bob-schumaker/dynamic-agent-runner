@@ -26,7 +26,8 @@ Portfolio evaluation artifacts:
 The linked feature table is the current status index. Individual task files
 preserve historical execution evidence; unchecked tasks and explicit deferred
 scope remain the authority for outstanding work. This index was reconciled
-against those records on 2026-09-24.
+against those records on 2026-09-24; the LiteLLM decision adapter entry was
+added on 2026-10-24.
 
 | Feature | Spec | Status | Completion |
 | --- | --- | --- | --- |
@@ -38,6 +39,7 @@ against those records on 2026-09-24.
 | Default OpenAI/Codex auth discovery | [`spec.md`](default-openai-codex-auth/spec.md) | Implemented | Adapter-owned default OpenAI/Codex auth discovery, ordered Codex API-key/ChatGPT auth selection, caller precedence, unsupported-auth handling, opt-out behavior, tests, and docs complete |
 | OpenAI Responses tool-loop compatibility | [`spec.md`](openai-responses-tool-loop-compat/spec.md) | Implemented Slice R1 | Upstream replacement for Power Marimo's private monkey patch: streamed Responses function-call preservation, structured tool-loop transcript rendering, ChatGPT/Codex `function_call_output` follow-ups, explicit `tool_choice_policy`, model-facing top-level `tool_results`, docs, and fake tests complete |
 | LiteLLM provider adapter | [`spec.md`](litellm-provider-adapter/spec.md) | Slice L1 implemented and validated; upstream dependency adopted and shim retired | Upstream LiteLLM 1.97.0 is the default direct-SDK Chat Completions transport behind DAR's request/response boundary, with public factories, fake-test discipline, explicit official-SDK compatibility, and package-owned missing-transport errors; legacy OCI wheel cleanup and ChatGPT/Codex global migration remain deferred |
+| LiteLLM decision model adapter | [`spec.md`](litellm-decision-model-adapter/spec.md) | Implemented and validated; provider-route compatibility remains unverified | Direct LiteLLM System One decision mapping, profile-bound request limits, deadline handling, and redacted failures are implemented; D3-Lite and Perplexity routes are not admitted |
 | LiteLLM-only Codex transport | [`spec.md`](litellm-only-codex-transport/spec.md) | Postponed pending LiteLLM upstream support | DAR retains direct SDK ChatGPT/Codex transport; upstream-compatibility analysis and re-entry feasibility gate are preserved for a future LiteLLM release/configuration |
 | Embedding adapter protocol | [`spec.md`](embedding-adapter-protocol/spec.md) | Proposed | Future public embedding boundary; current embedding implementations remain owned by their local-model and sealed-workflow specifications |
 | Decision model support | [`spec.md`](decision-model-support/spec.md) | Partial; DMS-04 stopped because no Qwen candidate passed DMS-01; DMS-01 through DMS-03 and DMS-05 through DMS-07 are complete | Typed contract, workflow decision node, fake-backed compaction scoring, approved Kev-0.6B/Kev-0.8B/Von/PoorJev/LitJev evaluations, and final validation are recorded; no model admitted. NanoJev is deferred for host and licensing constraints |
