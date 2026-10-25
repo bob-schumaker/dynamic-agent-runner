@@ -87,7 +87,7 @@ Status: Approved; ready to execute under the stated gates
     invalid requests fail before dispatch. Actual response-bearing dispatch is
     added with T005.
 
-- [ ] T004 [tests] Add RED dispatch and response-mapping tests in
+- [x] T004 [tests] Add RED dispatch and response-mapping tests in
   `tests/test_litellm_decision_adapter.py`.
   - Spec: exact answer IDs/types, choice mapping, indexed score validation,
     `noul` complement semantics, and request order
@@ -108,7 +108,9 @@ Status: Approved; ready to execute under the stated gates
   - Evidence: tests exercise a valid fake SDK dispatch and cover ordered
     choice/score/`noul` answers; they reject missing/extra IDs, mismatched
     types, undeclared choices, invalid index keys, non-finite/out-of-range
-    values, and invalid sums
+    values, and invalid sums. The selector ran against locked LiteLLM 1.106.3:
+    12 tests failed as expected because `LiteLLMDecisionAdapter.decide` is not
+    implemented yet; 25 unrelated T001-T003 tests were deselected.
 
 - [ ] T005 [implementation] Map typed System One answers to DAR results in
   `src/dynamic_agent_runner/workflow_host/litellm_decision_adapter.py`.
@@ -209,8 +211,9 @@ Status: Approved; ready to execute under the stated gates
 - T003 request checkpoint — route admission, direct factory binding, outbound
   builder shape, and pre-dispatch bounds pass without requiring
   response-bearing dispatch or mapping.
-- T004/T005 response checkpoint — response tests fail first, then choice,
-  score, and `noul` responses map to validated DAR results in declared order.
+- T004/T005 response checkpoint — response tests failed first with the
+  expected missing-`decide` `AttributeError`; T005 maps choice, score, and
+  `noul` responses to validated DAR results in declared order.
 - T006/T007 lifecycle checkpoint — lifecycle/error tests fail first, then
   deadline forwarding and redaction pass while executor checks remain intact.
 - T008 validation checkpoint — focused and full tests, lock check, lint, and

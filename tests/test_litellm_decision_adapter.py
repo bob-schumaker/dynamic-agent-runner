@@ -17,6 +17,13 @@ from dynamic_agent_runner.decision_models import (
     DecisionOption,
     DecisionQuestion,
     DecisionModelUse,
+    DecisionScoreSemantics,
+)
+from litellm.types.decisions import (
+    ChoiceAnswer,
+    DecisionsResponse,
+    NoulAnswer,
+    ScoreAnswer,
 )
 from dynamic_agent_runner.workflow_host.litellm_decision_adapter import (
     LiteLLMDecisionAdapter,
@@ -381,3 +388,224 @@ def _request() -> DecisionModelRequest:
             ),
         ),
     )
+
+
+def _choice_answer(choice: str) -> ChoiceAnswer:
+    return ChoiceAnswer(
+        type="choice",
+        choice=choice,
+        confidence=0.99,
+        probabilities={"left": 0.01, "right": 0.99},
+    )
+
+
+def _score_answer(probabilities: dict[str, float]) -> ScoreAnswer:
+    return ScoreAnswer(
+        type="score",
+        score=0.99,
+        confidence=0.98,
+        legend={},
+        probabilities=probabilities,
+    )
+
+
+def test_choice_answer_maps_declared_ids_and_preserves_request_order() -> None:
+    profile = _profile()
+    request = DecisionModelRequest(
+        "decision-1",
+        "context",
+        (
+            DecisionQuestion(
+                "second",
+                (DecisionOption("left"), DecisionOption("right")),
+                "Second?",
+            ),
+            DecisionQuestion(
+                "first",
+                (DecisionOption("left"), DecisionOption("right")),
+                "First?",
+            ),
+        ),
+    )
+    response = DecisionsResponse(
+        answers={
+            "first": _choice_answer("right"),
+            "second": _choice_answer("left"),
+        }
+    )
+    calls: list[dict[str, object]] = []
+    adapter = _response_adapter(profile, response, calls)
+
+    result = adapter.decide(request)
+
+    assert result.identity == profile.identity
+    assert tuple(item.question_id for item in result.results) == ("second", "first")
+    assert tuple(item.choice for item in result.results) == ("left", "right")
+    assert all(not item.scores for item in result.results)
+    assert calls == [
+        {
+            "model": profile.identity.model_id,
+            "state": {"context": "context"},
+            "questions": {
+                "second": {
+                    "type": "choice",
+                    "instructions": "Second?",
+                    "criteria": {"left": "left", "right": "right"},
+                },
+                "first": {
+                    "type": "choice",
+                    "instructions": "First?",
+                    "criteria": {"left": "left", "right": "right"},
+                },
+            },
+        }
+    ]
+
+
+def test_score_answer_maps_indexed_probabilities_to_option_order() -> None:
+    profile = _profile()
+    request = DecisionModelRequest(
+        "decision-1",
+        "context",
+        (
+            DecisionQuestion(
+                "priority",
+                (
+                    DecisionOption("low", "Low"),
+                    DecisionOption("medium", "Medium"),
+                    DecisionOption("high", "High"),
+                ),
+                "Rank these",
+            ),
+        ),
+        mode=DecisionMode.SCORES,
+    )
+    response = DecisionsResponse(
+        answers={"priority": _score_answer({"0": 0.2, "1": 0.3, "2": 0.5})}
+    )
+    adapter = _response_adapter(profile, response, [])
+
+    result = adapter.decide(request)
+
+    item = result.results[0]
+    assert tuple(score.option_id for score in item.scores) == (
+        "low",
+        "medium",
+        "high",
+    )
+    assert tuple(score.value for score in item.scores) == (0.2, 0.3, 0.5)
+    assert item.score_semantics is DecisionScoreSemantics.PROBABILITY
+
+
+@pytest.mark.parametrize(
+    ("option_ids", "expected_values"),
+    [
+        (("yes", "no"), (0.75, 0.25)),
+        (("no", "yes"), (0.25, 0.75)),
+    ],
+)
+def test_noul_answer_maps_yes_probability_and_complement_in_request_order(
+    option_ids: tuple[str, str], expected_values: tuple[float, float]
+) -> None:
+    profile = _profile()
+    request = DecisionModelRequest(
+        "decision-1",
+        "context",
+        (
+            DecisionQuestion(
+                "answer",
+                tuple(DecisionOption(option_id) for option_id in option_ids),
+                "Is this true?",
+            ),
+        ),
+        mode=DecisionMode.SCORES,
+    )
+    response = DecisionsResponse(answers={"answer": NoulAnswer(type="noul", noul=0.75)})
+    calls: list[dict[str, object]] = []
+    adapter = _response_adapter(profile, response, calls)
+
+    result = adapter.decide(request)
+
+    item = result.results[0]
+    assert tuple(score.option_id for score in item.scores) == option_ids
+    assert tuple(score.value for score in item.scores) == expected_values
+    assert item.score_semantics is DecisionScoreSemantics.PROBABILITY
+    assert calls[0]["questions"] == {
+        "answer": {
+            "type": "noul",
+            "instructions": "Is this true?",
+            "criteria": {"true": "yes", "false": "no"},
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        {},
+        {
+            "route": _choice_answer("left"),
+            "extra": _choice_answer("right"),
+        },
+    ],
+)
+def test_invalid_answer_ids_fail_closed(answers: dict[str, object]) -> None:
+    profile = _profile()
+    response = DecisionsResponse(answers=answers)
+    adapter = _response_adapter(profile, response, [])
+
+    with pytest.raises(DecisionModelContractError):
+        adapter.decide(_request())
+
+
+def test_invalid_answer_type_and_undeclared_choice_fail_closed() -> None:
+    profile = _profile()
+    mismatched = _response_adapter(
+        profile,
+        DecisionsResponse(answers={"route": _score_answer({"0": 0.5, "1": 0.5})}),
+        [],
+    )
+    undeclared = _response_adapter(
+        profile,
+        DecisionsResponse(answers={"route": _choice_answer("unlisted")}),
+        [],
+    )
+
+    with pytest.raises(DecisionModelContractError):
+        mismatched.decide(_request())
+    with pytest.raises(DecisionModelContractError):
+        undeclared.decide(_request())
+
+
+@pytest.mark.parametrize(
+    "probabilities",
+    [
+        {"1": 0.5, "2": 0.5},
+        {"0": -0.1, "1": 1.1},
+        {"0": float("nan"), "1": 0.0},
+        {"0": 0.5, "1": 0.499998},
+        {"0": 0.5, "1": 0.5, "2": 0.0},
+    ],
+)
+def test_invalid_score_answer_probabilities_fail_closed(
+    probabilities: dict[str, float],
+) -> None:
+    profile = _profile()
+    request = replace(_request(), mode=DecisionMode.SCORES)
+    response = DecisionsResponse(answers={"route": _score_answer(probabilities)})
+    adapter = _response_adapter(profile, response, [])
+
+    with pytest.raises(DecisionModelContractError):
+        adapter.decide(request)
+
+
+def _response_adapter(
+    profile: DecisionModelProfile,
+    response: DecisionsResponse,
+    calls: list[dict[str, object]],
+) -> LiteLLMDecisionAdapter:
+    def fake_systemone(**kwargs: object) -> DecisionsResponse:
+        calls.append(kwargs)
+        return response
+
+    return LiteLLMDecisionAdapter(profile, _route(profile), _call=fake_systemone)
