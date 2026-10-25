@@ -66,7 +66,7 @@ Status: Approved; ready to execute under the stated gates
     and route-specific bounds; D3-Lite and PPLX remain unverified unless
     separate compatibility evidence exists
 
-- [ ] T003 [implementation] Implement route admission and outbound request
+- [x] T003 [implementation] Implement route admission and outbound request
   construction in
   `src/dynamic_agent_runner/workflow_host/litellm_decision_adapter.py`.
   - Spec: exact model, request serialization, limits, and supported route
@@ -78,7 +78,8 @@ Status: Approved; ready to execute under the stated gates
     receiver's exact profile
   - Depends on: T001
   - Validation: `poetry run pytest tests/test_litellm_decision_adapter.py -q`
-    — all route-profile, factory, and pre-dispatch tests introduced by T001
+    — passed; all 25 route-profile, factory, and pre-dispatch tests introduced
+    by T001 are green
   - Evidence: the production factory binds the imported direct
     `litellm.systemone` or `litellm.asystemone` matching `call_mode`; it accepts
     no receiver-supplied wrapper. Fake injection is test-only. The pure

@@ -76,16 +76,15 @@ def test_route_profile_rejects_identity_and_protocol_minimum_mismatches() -> Non
     wrong_identity = replace(
         _route(profile),
         identity=replace(profile.identity, model_id="other-model"),
+        model="other-model",
     )
-    too_many_minimum_options = replace(
-        _route(profile, supported_answer_types=frozenset({"score"})),
-        min_options_per_question=11,
-    )
-
     with pytest.raises(DecisionModelContractError, match="identity"):
         LiteLLMDecisionAdapter(profile, wrong_identity)
     with pytest.raises(DecisionModelContractError, match="minimum option"):
-        LiteLLMDecisionAdapter(profile, too_many_minimum_options)
+        replace(
+            _route(profile, supported_answer_types=frozenset({"score"})),
+            min_options_per_question=11,
+        )
 
 
 def test_adapter_rejects_a_route_for_a_different_litellm_version() -> None:
@@ -302,7 +301,11 @@ def test_build_request_enforces_profile_host_and_system_one_maxima() -> None:
 
 def test_build_request_enforces_route_minimum_and_stricter_host_maximum() -> None:
     profile = _profile(max_options_per_question=5)
-    route = _route(profile, min_options_per_question=3)
+    route = _route(
+        profile,
+        supported_answer_types=frozenset({"choice"}),
+        min_options_per_question=3,
+    )
     too_few = DecisionModelRequest(
         "few",
         "context",
