@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from importlib.metadata import version
+import time
 from typing import Any
 
 import litellm
@@ -19,6 +21,7 @@ from dynamic_agent_runner.decision_models import (
     DecisionModelUse,
     DecisionScoreSemantics,
 )
+from dynamic_agent_runner.errors import ModelExecutionError
 from litellm.types.decisions import (
     ChoiceAnswer,
     DecisionsResponse,
@@ -609,3 +612,83 @@ def _response_adapter(
         return response
 
     return LiteLLMDecisionAdapter(profile, _route(profile), _call=fake_systemone)
+
+
+def test_expired_deadline_fails_before_dispatch() -> None:
+    profile = _profile()
+    calls: list[dict[str, object]] = []
+    adapter = _response_adapter(
+        profile,
+        DecisionsResponse(answers={"route": _choice_answer("left")}),
+        calls,
+    )
+
+    with pytest.raises(DecisionModelContractError, match="deadline"):
+        adapter.decide(
+            replace(
+                _request(),
+                execution_limits=DecisionExecutionLimits(deadline_monotonic=0.0),
+            )
+        )
+    assert calls == []
+
+
+def test_remaining_deadline_is_forwarded_as_litellm_timeout() -> None:
+    profile = _profile()
+    deadline = time.monotonic() + 10.0
+    calls: list[dict[str, object]] = []
+    adapter = _response_adapter(
+        profile,
+        DecisionsResponse(answers={"route": _choice_answer("left")}),
+        calls,
+    )
+
+    adapter.decide(
+        replace(
+            _request(),
+            execution_limits=DecisionExecutionLimits(deadline_monotonic=deadline),
+        )
+    )
+
+    timeout = calls[0]["timeout"]
+    assert isinstance(timeout, float)
+    assert 0.0 < timeout <= 10.0
+
+
+def test_async_task_cancellation_propagates_without_retry() -> None:
+    profile = _profile()
+    calls = 0
+
+    async def cancelled_call(**_kwargs: object) -> DecisionsResponse:
+        nonlocal calls
+        calls += 1
+        raise asyncio.CancelledError
+
+    adapter = LiteLLMDecisionAdapter(
+        profile, _route(profile, call_mode="async"), _call=cancelled_call
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(adapter.decide(_request()))
+    assert calls == 1
+
+
+def test_provider_error_is_redacted_without_cause_or_fallback() -> None:
+    profile = _profile()
+    calls = 0
+
+    def failed_call(**_kwargs: object) -> object:
+        nonlocal calls
+        calls += 1
+        raise RuntimeError("secret credential and provider response")
+
+    adapter = LiteLLMDecisionAdapter(profile, _route(profile), _call=failed_call)
+
+    with pytest.raises(
+        ModelExecutionError, match="LiteLLM decision call failed"
+    ) as exc:
+        adapter.decide(_request())
+    assert "secret" not in str(exc.value)
+    assert exc.value.__cause__ is None
+    assert exc.value.__context__ is None
+    assert calls == 1

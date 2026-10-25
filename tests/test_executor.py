@@ -9,6 +9,7 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 from typing import Any
 
@@ -693,7 +694,9 @@ def test_scores_decision_step_routes_argmax_and_resolves_ties_by_option_order() 
     assert result.final_result == "left result"
 
 
-def test_scores_threshold_routes_probability_and_noul_routes_no_below_threshold() -> None:
+def test_scores_threshold_routes_probability_and_noul_routes_no_below_threshold() -> (
+    None
+):
     class Adapter:
         def __init__(self, yes_probability: float) -> None:
             self.yes_probability = yes_probability
@@ -733,7 +736,9 @@ def test_scores_threshold_routes_probability_and_noul_routes_no_below_threshold(
         assert result.final_result == expected
 
 
-def test_scores_threshold_abstention_uses_explicit_edge_and_rejects_mismatched_semantics() -> None:
+def test_scores_threshold_abstention_uses_explicit_edge_and_rejects_mismatched_semantics() -> (
+    None
+):
     class Adapter:
         def __init__(self, semantics: str) -> None:
             self.semantics = semantics
@@ -1312,6 +1317,54 @@ def test_decision_model_lifecycle_limits_block_inference(
             },
         )
     assert not adapter.called
+
+
+def test_decision_model_discards_sync_result_if_cancelled_during_call() -> None:
+    cancellation = SimpleNamespace(cancelled=False)
+
+    class Adapter:
+        def decide(self, _request: object) -> DecisionModelResult:
+            cancellation.cancelled = True
+            return DecisionModelResult(
+                decision_binding(self).profile.identity,
+                (DecisionModelResultItem("route-choice", choice="left"),),
+            )
+
+    with pytest.raises(WorkflowExecutionError, match="cancelled"):
+        execute_workflow(
+            decision_workflow(),
+            prompt="Pick",
+            decision_model_bindings={
+                "local.test.v1": decision_binding(
+                    Adapter(),
+                    limits=DecisionExecutionLimits(cancellation=cancellation),
+                )
+            },
+        )
+
+
+def test_decision_model_discards_sync_result_if_deadline_expires_during_call() -> None:
+    class Adapter:
+        def decide(self, _request: object) -> DecisionModelResult:
+            time.sleep(0.02)
+            return DecisionModelResult(
+                decision_binding(self).profile.identity,
+                (DecisionModelResultItem("route-choice", choice="left"),),
+            )
+
+    with pytest.raises(WorkflowExecutionError, match="deadline"):
+        execute_workflow(
+            decision_workflow(),
+            prompt="Pick",
+            decision_model_bindings={
+                "local.test.v1": decision_binding(
+                    Adapter(),
+                    limits=DecisionExecutionLimits(
+                        deadline_monotonic=time.monotonic() + 0.01
+                    ),
+                )
+            },
+        )
 
 
 def test_decision_model_adapter_and_result_failures_are_redacted() -> None:

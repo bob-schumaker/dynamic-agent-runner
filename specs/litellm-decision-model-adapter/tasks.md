@@ -133,7 +133,7 @@ Status: Approved; ready to execute under the stated gates
     dispatch paths each invoke the receiver-bound callable once; lifecycle
     deadlines and provider-error redaction remain T006/T007.
 
-- [ ] T006 [tests] Add RED tests for deadlines, cancellation, and provider
+- [x] T006 [tests] Add RED tests for deadlines, cancellation, and provider
   errors in `tests/test_litellm_decision_adapter.py` and
   `tests/test_executor.py`.
   - Spec: remaining timeout, async cancellation propagation, sync post-call
@@ -157,7 +157,10 @@ Status: Approved; ready to execute under the stated gates
   - Evidence: tests assert expired-deadline no-dispatch, timeout forwarding,
     async cancellation propagation, sync result rejection after observed
     lifecycle cancellation/deadline, fixed redacted error without a chained
-    cause, and exactly one dispatch
+    cause, and exactly one dispatch. Locked LiteLLM 1.106.3 selector result:
+    3 expected adapter failures (expired deadline, missing timeout, and
+    unredacted provider error); 8 passed, including async cancellation and
+    executor lifecycle cases; 277 were deselected.
 
 - [ ] T007 [implementation] Implement deadline forwarding and redacted
   provider-error handling in the adapter, preserving executor lifecycle
