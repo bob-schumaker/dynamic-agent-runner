@@ -1,0 +1,380 @@
+from __future__ import annotations
+
+from dataclasses import replace
+from importlib.metadata import version
+from typing import Any
+
+import litellm
+import pytest
+
+from dynamic_agent_runner.decision_models import (
+    DecisionExecutionLimits,
+    DecisionModelContractError,
+    DecisionModelIdentity,
+    DecisionModelProfile,
+    DecisionModelRequest,
+    DecisionMode,
+    DecisionOption,
+    DecisionQuestion,
+    DecisionModelUse,
+)
+from dynamic_agent_runner.workflow_host.litellm_decision_adapter import (
+    LiteLLMDecisionAdapter,
+    LiteLLMDecisionRouteProfile,
+    create_litellm_decision_adapter,
+)
+
+
+def test_verified_route_binds_exact_profile_and_direct_sync_entrypoint() -> None:
+    profile = _profile()
+    route = _route(profile)
+
+    adapter = create_litellm_decision_adapter(profile, route)
+
+    assert adapter.identity == profile.identity
+    assert adapter.permitted_uses == frozenset(
+        {DecisionModelUse.WORKFLOW_DECISION, DecisionModelUse.CONTEXT_RETENTION}
+    )
+    assert adapter._call is litellm.systemone
+
+
+def test_async_route_binds_direct_async_entrypoint() -> None:
+    profile = _profile()
+    route = _route(profile, call_mode="async")
+
+    adapter = create_litellm_decision_adapter(profile, route)
+
+    assert adapter._call is litellm.asystemone
+    assert adapter.permitted_uses == frozenset({DecisionModelUse.WORKFLOW_DECISION})
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("admission_state", "candidate", "verified"),
+        ("admission_state", "", "verified"),
+        ("compatibility_evidence_id", "", "evidence"),
+        ("model", "other-model", "model"),
+        ("call_mode", "other", "call mode"),
+        ("supported_answer_types", frozenset(), "answer types"),
+        ("supported_answer_types", frozenset({"freeform"}), "answer types"),
+        ("min_options_per_question", 0, "minimum option"),
+    ],
+)
+def test_route_profile_rejects_invalid_admission_fields(
+    field: str, value: object, message: str
+) -> None:
+    profile = _profile()
+    route = _route(profile)
+
+    with pytest.raises(DecisionModelContractError, match=message):
+        replace(route, **{field: value})
+
+
+def test_route_profile_rejects_identity_and_protocol_minimum_mismatches() -> None:
+    profile = _profile()
+    wrong_identity = replace(
+        _route(profile),
+        identity=replace(profile.identity, model_id="other-model"),
+    )
+    too_many_minimum_options = replace(
+        _route(profile, supported_answer_types=frozenset({"score"})),
+        min_options_per_question=11,
+    )
+
+    with pytest.raises(DecisionModelContractError, match="identity"):
+        LiteLLMDecisionAdapter(profile, wrong_identity)
+    with pytest.raises(DecisionModelContractError, match="minimum option"):
+        LiteLLMDecisionAdapter(profile, too_many_minimum_options)
+
+
+def test_adapter_rejects_a_route_for_a_different_litellm_version() -> None:
+    profile = _profile()
+    stale_route = replace(_route(profile), litellm_version="0.0.0")
+
+    with pytest.raises(DecisionModelContractError, match="version"):
+        LiteLLMDecisionAdapter(profile, stale_route)
+
+
+def test_route_profile_rejects_missing_token_counter() -> None:
+    profile = _profile()
+
+    with pytest.raises(DecisionModelContractError, match="token counter"):
+        LiteLLMDecisionRouteProfile(
+            identity=profile.identity,
+            model=profile.identity.model_id,
+            litellm_version=version("litellm"),
+            admission_state="verified",
+            compatibility_evidence_id="compat-1",
+            call_mode="sync",
+            supported_answer_types=frozenset({"choice"}),
+            min_options_per_question=2,
+            token_counter=None,
+        )
+
+
+def test_build_request_preserves_context_ids_order_and_labels() -> None:
+    profile = _profile()
+    adapter = LiteLLMDecisionAdapter(profile, _route(profile))
+    request = DecisionModelRequest(
+        "decision-1",
+        {"message": "héllo", "nested": {"flag": True}},
+        (
+            DecisionQuestion(
+                "second",
+                (DecisionOption("yes", "Yes"), DecisionOption("no")),
+                "Should this pass?",
+            ),
+            DecisionQuestion(
+                "first",
+                (DecisionOption("one", "First"), DecisionOption("two", "Second")),
+                "Which one?",
+            ),
+        ),
+    )
+
+    payload = adapter.build_request(request)
+
+    assert payload == {
+        "model": profile.identity.model_id,
+        "state": {"context": request.context},
+        "questions": {
+            "second": {
+                "type": "choice",
+                "instructions": "Should this pass?",
+                "criteria": {"yes": "Yes", "no": "no"},
+            },
+            "first": {
+                "type": "choice",
+                "instructions": "Which one?",
+                "criteria": {"one": "First", "two": "Second"},
+            },
+        },
+    }
+    assert tuple(payload["questions"]) == ("second", "first")
+
+
+def test_token_counter_receives_exact_model_state_and_question_payload() -> None:
+    profile = _profile()
+    seen: list[tuple[object, object, object]] = []
+
+    def count_tokens(model: object, state: object, questions: object) -> int:
+        seen.append((model, state, questions))
+        return 1
+
+    request = _request()
+    adapter = LiteLLMDecisionAdapter(
+        profile, _route(profile, token_counter=count_tokens)
+    )
+
+    payload = adapter.build_request(request)
+
+    assert seen == [(payload["model"], payload["state"], payload["questions"])]
+
+
+@pytest.mark.parametrize(
+    ("option_ids", "expected_type", "expected_criteria"),
+    [
+        (("low", "high"), "score", ["low", "high"]),
+        (("yes", "no"), "noul", {"false": "no", "true": "yes"}),
+        (("no", "yes"), "noul", {"false": "no", "true": "yes"}),
+    ],
+)
+def test_build_request_serializes_score_shapes_in_declared_order(
+    option_ids: tuple[str, str], expected_type: str, expected_criteria: object
+) -> None:
+    profile = _profile()
+    adapter = LiteLLMDecisionAdapter(profile, _route(profile))
+    request = DecisionModelRequest(
+        "decision-1",
+        "context",
+        (
+            DecisionQuestion(
+                "score",
+                tuple(DecisionOption(option_id) for option_id in option_ids),
+                "Evaluate",
+            ),
+        ),
+        mode=DecisionMode.SCORES,
+    )
+
+    question = adapter.build_request(request)["questions"]["score"]
+
+    assert question["type"] == expected_type
+    assert question["criteria"] == expected_criteria
+
+
+def test_build_request_rejects_unsupported_mode_or_answer_type() -> None:
+    choice_only = _route(_profile(), supported_answer_types=frozenset({"choice"}))
+    score_profile = replace(
+        _profile(), supported_modes=frozenset({DecisionMode.SCORES})
+    )
+    choice_request = _request()
+    score_request = replace(choice_request, mode=DecisionMode.SCORES)
+
+    with pytest.raises(DecisionModelContractError, match="answer type"):
+        LiteLLMDecisionAdapter(_profile(), choice_only).build_request(score_request)
+    with pytest.raises(DecisionModelContractError, match="mode"):
+        LiteLLMDecisionAdapter(score_profile, _route(score_profile)).build_request(
+            choice_request
+        )
+
+
+@pytest.mark.parametrize(
+    ("token_count", "message"),
+    [(True, "token"), (-1, "token"), (10_000, "token")],
+)
+def test_build_request_rejects_invalid_or_over_limit_token_counts(
+    token_count: int, message: str
+) -> None:
+    profile = _profile()
+    route = _route(profile, token_counter=lambda *_: token_count)
+
+    with pytest.raises(DecisionModelContractError, match=message):
+        LiteLLMDecisionAdapter(profile, route).build_request(_request())
+
+
+def test_build_request_rejects_counter_errors_and_outbound_byte_overflow() -> None:
+    profile = _profile()
+    failing_route = _route(
+        profile,
+        token_counter=lambda *_: (_ for _ in ()).throw(RuntimeError("secret")),
+    )
+    long_identity = replace(profile.identity, model_id="provider/" + ("x" * 400))
+    small_profile = replace(profile, identity=long_identity, max_input_bytes=300)
+    small_route = _route(small_profile)
+
+    with pytest.raises(DecisionModelContractError, match="token counter"):
+        LiteLLMDecisionAdapter(profile, failing_route).build_request(_request())
+    with pytest.raises(DecisionModelContractError, match="input bytes"):
+        LiteLLMDecisionAdapter(small_profile, small_route).build_request(_request())
+
+
+def test_build_request_enforces_profile_host_and_system_one_maxima() -> None:
+    profile = _profile(
+        max_input_bytes=200_000,
+        max_questions=200,
+        max_options_per_question=300,
+    )
+    route = _route(profile)
+    too_many_questions = DecisionModelRequest(
+        "many",
+        "context",
+        tuple(
+            DecisionQuestion(
+                f"q-{index}", (DecisionOption("a"), DecisionOption("b")), "Pick"
+            )
+            for index in range(129)
+        ),
+    )
+    too_many_choice_options = DecisionModelRequest(
+        "many-options",
+        "context",
+        (
+            DecisionQuestion(
+                "q",
+                tuple(DecisionOption(f"o-{index}") for index in range(256)),
+                "Pick",
+            ),
+        ),
+    )
+    too_many_score_levels = DecisionModelRequest(
+        "many-levels",
+        "context",
+        (
+            DecisionQuestion(
+                "q",
+                tuple(DecisionOption(f"o-{index}") for index in range(11)),
+                "Score",
+            ),
+        ),
+        mode=DecisionMode.SCORES,
+    )
+    adapter = LiteLLMDecisionAdapter(profile, route)
+
+    with pytest.raises(DecisionModelContractError, match="question count"):
+        adapter.build_request(too_many_questions)
+    with pytest.raises(DecisionModelContractError, match="option count"):
+        adapter.build_request(too_many_choice_options)
+    with pytest.raises(DecisionModelContractError, match="option count"):
+        adapter.build_request(too_many_score_levels)
+
+
+def test_build_request_enforces_route_minimum_and_stricter_host_maximum() -> None:
+    profile = _profile(max_options_per_question=5)
+    route = _route(profile, min_options_per_question=3)
+    too_few = DecisionModelRequest(
+        "few",
+        "context",
+        (DecisionQuestion("q", (DecisionOption("only"),), "Pick"),),
+    )
+    host_too_strict = replace(
+        _request(), execution_limits=DecisionExecutionLimits(max_options_per_question=1)
+    )
+    adapter = LiteLLMDecisionAdapter(profile, route)
+
+    for request in (too_few, host_too_strict):
+        with pytest.raises(DecisionModelContractError, match="option"):
+            adapter.build_request(request)
+
+
+def _profile(
+    *,
+    max_input_bytes: int = 10_000,
+    max_questions: int = 8,
+    max_options_per_question: int = 20,
+) -> DecisionModelProfile:
+    return DecisionModelProfile(
+        DecisionModelIdentity(
+            "litellm.test.v1",
+            "dar.litellm_systemone",
+            "test/model-v1",
+            "revision-1",
+            "litellm-python",
+        ),
+        max_input_bytes=max_input_bytes,
+        max_input_tokens=128,
+        max_questions=max_questions,
+        max_options_per_question=max_options_per_question,
+        max_result_bytes=10_000,
+        supported_modes=frozenset({DecisionMode.CHOICE, DecisionMode.SCORES}),
+    )
+
+
+def _route(
+    profile: DecisionModelProfile,
+    *,
+    model: str | None = None,
+    litellm_version: str | None = None,
+    admission_state: str = "verified",
+    compatibility_evidence_id: str = "compat-1",
+    call_mode: str = "sync",
+    supported_answer_types: frozenset[str] = frozenset({"choice", "score", "noul"}),
+    min_options_per_question: int = 2,
+    token_counter: Any = lambda *_: 1,
+) -> LiteLLMDecisionRouteProfile:
+    return LiteLLMDecisionRouteProfile(
+        identity=profile.identity,
+        model=model or profile.identity.model_id,
+        litellm_version=litellm_version or version("litellm"),
+        admission_state=admission_state,
+        compatibility_evidence_id=compatibility_evidence_id,
+        call_mode=call_mode,
+        supported_answer_types=supported_answer_types,
+        min_options_per_question=min_options_per_question,
+        token_counter=token_counter,
+    )
+
+
+def _request() -> DecisionModelRequest:
+    return DecisionModelRequest(
+        "decision-1",
+        {"prompt": "Choose an option"},
+        (
+            DecisionQuestion(
+                "route",
+                (DecisionOption("left", "Left"), DecisionOption("right", "Right")),
+                "Where should it go?",
+            ),
+        ),
+    )
