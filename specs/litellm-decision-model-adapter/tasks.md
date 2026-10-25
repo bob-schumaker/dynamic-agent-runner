@@ -112,7 +112,7 @@ Status: Approved; ready to execute under the stated gates
     12 tests failed as expected because `LiteLLMDecisionAdapter.decide` is not
     implemented yet; 25 unrelated T001-T003 tests were deselected.
 
-- [ ] T005 [implementation] Map typed System One answers to DAR results in
+- [x] T005 [implementation] Map typed System One answers to DAR results in
   `src/dynamic_agent_runner/workflow_host/litellm_decision_adapter.py`.
   - Spec: choice, indexed score, `noul`, exact answer IDs/types, and order
   - Plan: Architecture and Data Flow step 7; Contracts response mapping
@@ -128,7 +128,10 @@ Status: Approved; ready to execute under the stated gates
     ```
 
   - Evidence: the response-mapping test selection passes, including fail-closed
-    malformed and mismatched responses
+    malformed and mismatched responses. LiteLLM 1.106.3 overlay results:
+    response selector 12 passed; full adapter file 37 passed. The sync/async
+    dispatch paths each invoke the receiver-bound callable once; lifecycle
+    deadlines and provider-error redaction remain T006/T007.
 
 - [ ] T006 [tests] Add RED tests for deadlines, cancellation, and provider
   errors in `tests/test_litellm_decision_adapter.py` and

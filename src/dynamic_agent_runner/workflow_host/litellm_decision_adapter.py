@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
@@ -16,10 +17,20 @@ from dynamic_agent_runner.decision_models import (
     DecisionModelIdentity,
     DecisionModelProfile,
     DecisionModelRequest,
+    DecisionModelResult,
+    DecisionModelResultItem,
+    DecisionModelScore,
     DecisionModelUse,
     DecisionMode,
     DecisionQuestion,
+    DecisionScoreSemantics,
     validate_decision_request,
+)
+from litellm.types.decisions import (
+    ChoiceAnswer,
+    DecisionsResponse,
+    NoulAnswer,
+    ScoreAnswer,
 )
 
 _SYSTEM_ONE_MAX_QUESTIONS = 128
@@ -55,7 +66,7 @@ class LiteLLMDecisionRouteProfile:
 
 
 class LiteLLMDecisionAdapter:
-    """Build bounded System One requests for one receiver-selected route."""
+    """Translate bounded requests through one receiver-selected System One route."""
 
     permitted_uses_by_mode = {
         "sync": frozenset(
@@ -142,6 +153,98 @@ class LiteLLMDecisionAdapter:
             limits,
         )
         return payload
+
+    def decide(self, request: DecisionModelRequest) -> DecisionModelResult | Any:
+        """Dispatch once and map the typed response to the DAR decision contract."""
+
+        payload = self.build_request(request)
+        if self._route_profile.call_mode == "async":
+            return self._decide_async(request, payload)
+        response = self._call(**payload)
+        return _map_response(response, request, self._profile)
+
+    async def _decide_async(
+        self, request: DecisionModelRequest, payload: Mapping[str, object]
+    ) -> DecisionModelResult:
+        response = await self._call(**payload)
+        return _map_response(response, request, self._profile)
+
+
+def _map_response(
+    response: object,
+    request: DecisionModelRequest,
+    profile: DecisionModelProfile,
+) -> DecisionModelResult:
+    if not isinstance(response, DecisionsResponse):
+        raise DecisionModelContractError("LiteLLM decision response is invalid")
+    answers = response.answers
+    question_ids = tuple(question.id for question in request.questions)
+    if not isinstance(answers, Mapping) or set(answers) != set(question_ids):
+        raise DecisionModelContractError("LiteLLM answer IDs do not match request")
+    items = tuple(
+        _map_answer(answers[question.id], request, question)
+        for question in request.questions
+    )
+    return DecisionModelResult(profile.identity, items)
+
+
+def _map_answer(
+    answer: object,
+    request: DecisionModelRequest,
+    question: DecisionQuestion,
+) -> DecisionModelResultItem:
+    question_type = _question_type(request, question)
+    if question_type == "choice":
+        if not isinstance(answer, ChoiceAnswer) or answer.type != "choice":
+            raise DecisionModelContractError("LiteLLM answer type does not match")
+        if answer.choice not in {option.id for option in question.options}:
+            raise DecisionModelContractError("LiteLLM choice is not a declared option")
+        return DecisionModelResultItem(question_id=question.id, choice=answer.choice)
+
+    if question_type == "noul":
+        if not isinstance(answer, NoulAnswer) or answer.type != "noul":
+            raise DecisionModelContractError("LiteLLM answer type does not match")
+        yes_probability = _probability(answer.noul)
+        values = {"yes": yes_probability, "no": 1.0 - yes_probability}
+    else:
+        if not isinstance(answer, ScoreAnswer) or answer.type != "score":
+            raise DecisionModelContractError("LiteLLM answer type does not match")
+        probabilities = answer.probabilities
+        expected_keys = {str(index) for index in range(len(question.options))}
+        if (
+            not isinstance(probabilities, Mapping)
+            or set(probabilities) != expected_keys
+        ):
+            raise DecisionModelContractError("LiteLLM score indexes are invalid")
+        ordered = tuple(
+            _probability(probabilities[str(i)]) for i in range(len(question.options))
+        )
+        if not math.isclose(sum(ordered), 1.0, rel_tol=0.0, abs_tol=1e-6):
+            raise DecisionModelContractError("LiteLLM probabilities do not sum to one")
+        values = {
+            option.id: ordered[index] for index, option in enumerate(question.options)
+        }
+
+    scores = tuple(
+        DecisionModelScore(option_id=option.id, value=values[option.id])
+        for option in question.options
+    )
+    return DecisionModelResultItem(
+        question_id=question.id,
+        scores=scores,
+        score_semantics=DecisionScoreSemantics.PROBABILITY,
+    )
+
+
+def _probability(value: object) -> float:
+    if (
+        not isinstance(value, (int, float))
+        or isinstance(value, bool)
+        or not math.isfinite(value)
+        or not 0.0 <= value <= 1.0
+    ):
+        raise DecisionModelContractError("LiteLLM probability is invalid")
+    return float(value)
 
 
 def create_litellm_decision_adapter(
