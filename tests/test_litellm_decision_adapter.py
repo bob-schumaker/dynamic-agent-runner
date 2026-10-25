@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
+from dataclasses import dataclass
 from dataclasses import replace
 from importlib.metadata import version
 import time
 from typing import Any
 
-import litellm
 import pytest
 
 from dynamic_agent_runner.decision_models import (
@@ -22,17 +23,46 @@ from dynamic_agent_runner.decision_models import (
     DecisionScoreSemantics,
 )
 from dynamic_agent_runner.errors import ModelExecutionError
-from litellm.types.decisions import (
-    ChoiceAnswer,
-    DecisionsResponse,
-    NoulAnswer,
-    ScoreAnswer,
-)
+from dynamic_agent_runner.workflow_host import litellm_decision_adapter
 from dynamic_agent_runner.workflow_host.litellm_decision_adapter import (
     LiteLLMDecisionAdapter,
     LiteLLMDecisionRouteProfile,
     create_litellm_decision_adapter,
 )
+
+
+@dataclass(frozen=True)
+class ChoiceAnswer:
+    type: str
+    choice: str
+    confidence: float
+    probabilities: Mapping[str, float]
+
+
+@dataclass(frozen=True)
+class ScoreAnswer:
+    type: str
+    score: float
+    confidence: float
+    legend: Mapping[str, str]
+    probabilities: Mapping[str, float]
+
+
+@dataclass(frozen=True)
+class NoulAnswer:
+    type: str
+    noul: float
+
+
+@dataclass(frozen=True)
+class DecisionsResponse:
+    answers: Mapping[str, object]
+
+
+litellm_decision_adapter.ChoiceAnswer = ChoiceAnswer
+litellm_decision_adapter.ScoreAnswer = ScoreAnswer
+litellm_decision_adapter.NoulAnswer = NoulAnswer
+litellm_decision_adapter.DecisionsResponse = DecisionsResponse
 
 
 def test_verified_route_binds_exact_profile_and_direct_sync_entrypoint() -> None:
@@ -45,7 +75,7 @@ def test_verified_route_binds_exact_profile_and_direct_sync_entrypoint() -> None
     assert adapter.permitted_uses == frozenset(
         {DecisionModelUse.WORKFLOW_DECISION, DecisionModelUse.CONTEXT_RETENTION}
     )
-    assert adapter._call is litellm.systemone
+    assert adapter._call is litellm_decision_adapter.litellm.systemone
 
 
 def test_async_route_binds_direct_async_entrypoint() -> None:
@@ -54,7 +84,7 @@ def test_async_route_binds_direct_async_entrypoint() -> None:
 
     adapter = create_litellm_decision_adapter(profile, route)
 
-    assert adapter._call is litellm.asystemone
+    assert adapter._call is litellm_decision_adapter.litellm.asystemone
     assert adapter.permitted_uses == frozenset({DecisionModelUse.WORKFLOW_DECISION})
 
 

@@ -188,7 +188,7 @@ Status: Approved; ready to execute under the stated gates
     Provider exceptions are raised as a fixed `ModelExecutionError` without
     cause or context; async `CancelledError` remains uncaught.
 
-- [ ] T008 [validation] Run final checks and record evidence in
+- [x] T008 [validation] Run final checks and record evidence in
   `specs/litellm-decision-model-adapter/validation.md`.
   - Spec: Validation
   - Plan: Verification Strategy; Requirement Traceability
@@ -211,7 +211,8 @@ Status: Approved; ready to execute under the stated gates
 
   - Evidence: record exact command results, map every MUST acceptance criterion
     to tests/checks, update `spec.md` and `specs/README.md` completion status,
-    and state clearly that no live provider call was run
+    and state clearly that no live provider call was run. See
+    `validation.md` for command results and the acceptance trace.
 
 ## Checkpoints
 
@@ -230,8 +231,9 @@ Status: Approved; ready to execute under the stated gates
 
 ## Validation
 
-- `poetry run pytest tests/test_litellm_decision_adapter.py -q` — T001
-  collection RED observed; focused green is expected after T003.
+- `PYTHONPATH=/tmp/litellm-1.106.3-validation poetry run pytest
+  tests/test_litellm_decision_adapter.py -q` — 41 passed against the locked SDK
+  overlay.
 - T004 response RED, then green after T005:
 
   ```sh
@@ -249,11 +251,12 @@ Status: Approved; ready to execute under the stated gates
 
 - `poetry run pytest tests/test_litellm_decision_adapter.py \
   tests/test_executor.py -q`
-  — focused adapter and lifecycle regression checks.
-- `poetry run pytest -q` — final unit suite.
-- `poetry check --lock` — confirm the locked LiteLLM dependency remains valid.
-- `poetry run ruff check src tests` — lint source and tests.
-- `git diff --check` — patch whitespace check.
+  — 288 passed against the locked SDK overlay.
+- `PYTHONPATH=/tmp/litellm-1.106.3-validation poetry run pytest -q` — 3150
+  passed, 6 failed due to unavailable `torch`, 4 skipped, 7 deselected.
+- `poetry check --lock` — passed; the lock resolves LiteLLM 1.106.3.
+- `poetry run ruff check src tests` — passed.
+- `git diff --check` — passed after final edits.
 
 ## Domain and Boundary Notes
 
@@ -267,8 +270,8 @@ Status: Approved; ready to execute under the stated gates
 ## Task Approval
 
 - Status: approved by the user at the guided Task Gate on 2026-10-25
-- Notes: implementation may proceed under the task dependencies and TDD
-  checkpoints below; no implementation work has started.
+- Notes: implementation completed under the approved task dependencies and TDD
+  checkpoints; final validation is recorded in `validation.md`.
 
 ## Readiness Review
 
