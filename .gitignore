@@ -50,6 +50,7 @@ docs/_build/
 docs/source/artifact-package.rst
 docs/source/cli.rst
 docs/source/index.rst
+docs/source/integration-recipes.rst
 docs/source/power-marimo-fixture.rst
 docs/source/python-api.rst
 docs/source/quickstart.rst
