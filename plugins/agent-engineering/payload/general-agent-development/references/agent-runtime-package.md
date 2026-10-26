@@ -438,6 +438,43 @@ Allowed decision subtypes:
 - `simple_check` — deterministic check such as boolean, count, presence, schema,
   mode, permission, or status.
 - `llm_route` — LLM selects one route from allowed paths.
+- `decision_model` — typed choice or score request sent through one
+  host-supplied, profile-bound decision adapter.
+
+Use `llm_route` when the chat model selects a route from text or rendered
+workflow state. Use `decision_model` when the receiver provides a typed
+decision-model binding for the task. The workflow declares the profile ID,
+bounded context reference, one question, finite options, and option-to-edge
+mapping; the host binds that profile ID to an adapter and owns the model/runtime
+lifecycle. Do not put adapter code, model paths, downloads, or executable
+runtime setup in the package. Do not invent a profile ID when the receiver has
+not advertised it; use a supported route or report the missing host capability.
+
+A choice-mode example uses exact option IDs from the edges:
+
+```yaml
+- id: route
+  kind: decision_step
+  decision_subtype: decision_model
+  decision_profile: acme.route.v1
+  context_from: prompt
+  question:
+    id: route-choice
+    text: Choose the best route.
+    options:
+      - id: answer
+        label: Answer now
+      - id: investigate
+        label: Investigate first
+```
+
+The runtime consumer supplies a `DecisionModelBinding` under the key
+`acme.route.v1`. The adapter returns a result for question `route-choice`, with
+`choice` equal to `answer` or `investigate`; DAR routes only through the matching
+declared edge. For score or `noul` modes, use the runtime's declared
+`decision_output_mode` and deterministic `decision_route_policy` contract.
+Benchmark or evaluation evidence alone does not admit a profile or authorize a
+new checkpoint under an existing profile.
 
 Preserve the small primitive node taxonomy. Represent multi-agent, Council-like,
 debate-like, or handoff structure as metadata, phases, participant groups, modes,

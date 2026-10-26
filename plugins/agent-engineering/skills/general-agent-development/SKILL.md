@@ -283,6 +283,16 @@ Do not treat reasoning level as permission to expose hidden chain of thought.
 Require model-safe summaries or structured decisions when reasoning state must be
 carried between steps.
 
+For DAR-targeted manifests, distinguish chat-generation and typed decision
+interfaces. `llm_step` uses the receiver's `model_adapter`; a
+`decision_step` with `decision_subtype: decision_model` uses a host-supplied
+`DecisionModelBinding` selected by its `decision_profile`. Use
+`decision_model` only when the target receiver advertises that exact profile.
+Keep model loading and backend lifecycle with the client, and never embed model
+paths, adapter code, or executable backend configuration in the workflow
+package. `llm_route` remains a chat-model route; it is not a typed decision
+binding. See `references/agent-runtime-package.md` for the manifest contract.
+
 ### 6. Select production coordination when needed
 
 Use this step only when the agent interacts with multiple services, agents,
