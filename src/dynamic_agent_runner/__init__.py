@@ -119,6 +119,7 @@ from dynamic_agent_runner.local_models import (
     profile_llama_cpp_model_memory_fit,
 )
 from dynamic_agent_runner.mlx_models import (
+    MLXExternalAdapterMetadata,
     MLXLocalModelConfig,
     MLXToolCallCandidate,
     MLXToolCapableBackend,
@@ -128,6 +129,8 @@ from dynamic_agent_runner.mlx_models import (
     create_mlx_local_async_adapter,
     create_mlx_external_adapter,
     create_mlx_async_external_adapter,
+    describe_mlx_external_adapter,
+    probe_mlx_external_adapter,
 )
 from dynamic_agent_runner.mlx_local_embedding import (
     AsyncMLXLocalEmbeddingAdapter,
@@ -386,6 +389,7 @@ __all__ = [
     "LocalModelRemoteMetadata",
     "LocalModelError",
     "LocalOpenAIEndpointConfig",
+    "MLXExternalAdapterMetadata",
     "MLXLocalModelConfig",
     "AsyncMLXLocalEmbeddingAdapter",
     "MLXPreparedEmbeddingArtifacts",
@@ -438,6 +442,8 @@ __all__ = [
     "create_llama_cpp_external_adapter",
     "create_mlx_external_adapter",
     "create_mlx_async_external_adapter",
+    "describe_mlx_external_adapter",
+    "probe_mlx_external_adapter",
     "OpenAIProviderConfig",
     "ToolRegistryError",
     "ToolHookContext",
