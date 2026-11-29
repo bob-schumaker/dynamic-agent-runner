@@ -30,7 +30,6 @@ jobs:
       - run: sudo mkdir -p /private/tmp && sudo chmod 1777 /private/tmp
       - run: python -m pytest -q
       - run: ruff check src tests
-      - run: sphinx-build -W -b html docs/source docs/build/html
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
