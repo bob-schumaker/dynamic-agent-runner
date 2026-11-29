@@ -902,9 +902,7 @@ def test_generated_root_launches_isolated_author_and_invocation_actors(
     actors = [
         json.loads(line) for line in actor_log.read_text(encoding="utf-8").splitlines()
     ]
-    assert evidence.observed_status == "pending_human_review", (
-        evidence.failure_reason, evidence.author_return_code, actors
-    )
+    assert evidence.observed_status == "pending_human_review"
     assert [actor["mode"] for actor in actors] == ["author", "invoke"]
     assert actors[0]["cwd"] != actors[1]["cwd"]
     assert actors[0]["state_env"] == []

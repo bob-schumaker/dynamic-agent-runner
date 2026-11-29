@@ -5,8 +5,18 @@ description = ""
 authors = [
     {name = "Bob Schumaker",email = "bob.schumaker@oracle.com"}
 ]
-dynamic = ["dependencies", "requires-python"]
-dependencies = ["litellm (>=1.106.3,<1.107.0)"]
+dynamic = ["requires-python"]
+dependencies = [
+    "openai>=2.54.0",
+    "litellm>=1.106.3,<1.107.0",
+    "cryptography>=49.0.0,<50.0.0",
+    "keyring>=25.7.0",
+    "jsonschema>=4.26.0,<5.0.0",
+    "PyYAML>=6.0.3",
+    "tenacity>=9.1.4",
+    "tiktoken>=0.14.0",
+    "openai-model-registry>=1.0.5,<2.0.0",
+]
 
 [project.scripts]
 dynamic-agent-runner = "dynamic_agent_runner.cli:console_main"
@@ -134,7 +144,6 @@ markers = [
     "live_matrix: explicitly authorized live model-interface matrix test",
 ]
 norecursedirs = [
-    "litellm",
     "input_ocibuild",
     "output_ocibuild_packagewheel",
 ]
