@@ -25,7 +25,7 @@ jobs:
       - run: python -m pip install poetry==2.5.2 pytest pytest-cov pytest-parallel nltk ruff sphinx sphinxcontrib-confluencebuilder
       - run: python -m pip install "openai>=2.54.0" "litellm>=1.106.3,<1.107.0" "cryptography>=49.0.0,<50.0.0" "keyring>=25.7.0" "jsonschema>=4.26.0,<5.0.0" "PyYAML>=6.0.3" "tenacity>=9.1.4" "tiktoken>=0.14.0" "openai-model-registry>=1.0.5,<2.0.0"
       - run: python -m pip install --no-deps --no-build-isolation .
-      - run: poetry build --format wheel
+      - run: python -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
       - run: python -m pip install --no-deps --force-reinstall dist/*.whl
       - run: python scripts/check_repo_scaffold.py
       - run: python -m pytest -q
@@ -48,7 +48,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: python -c 'import os, tomllib; from pathlib import Path; version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]; assert os.environ["RELEASE_TAG"] == f"v{version}", f"tag must be v{version}"'
-      - run: poetry build --format wheel
+      - run: python -m pip wheel --no-deps --no-build-isolation --wheel-dir dist .
       - name: Attach wheel to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
