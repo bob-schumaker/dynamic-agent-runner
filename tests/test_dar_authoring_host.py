@@ -2457,6 +2457,10 @@ def test_apple_host_runs_only_the_bound_read_only_mcp_callback(
         "dynamic_agent_runner.workflow_host.host.MCPConnectionClient",
         _ReviewedMCPClient,
     )
+    monkeypatch.setattr(
+        "dynamic_agent_runner.workflow_host.profiles.preflight_apple_foundation_models",
+        lambda: None,
+    )
     root = tmp_path / "state"
     configure_apple_local_host(
         root=root,
@@ -2570,6 +2574,10 @@ def test_apple_host_does_not_dispatch_an_unapproved_write_callback(
     monkeypatch.setattr(
         "dynamic_agent_runner.workflow_host.host.MCPConnectionClient",
         _ReviewedMCPClient,
+    )
+    monkeypatch.setattr(
+        "dynamic_agent_runner.workflow_host.profiles.preflight_apple_foundation_models",
+        lambda: None,
     )
     root = tmp_path / "state"
     configure_apple_local_host(
