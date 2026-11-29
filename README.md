@@ -928,3 +928,10 @@ CI builds and installs the wheel, runs pytest and Ruff on Python 3.13 and 3.14,
 and builds the committed Sphinx pages. To create a GitHub Release with a wheel,
 push a `v<version>` tag matching `[project].version` in `pyproject.toml`. The
 release job runs only after both CI matrix jobs pass.
+
+## GitHub Release Wheels
+
+CI builds and installs the wheel, runs pytest and Ruff on Python 3.13 and 3.14,
+and builds the committed Sphinx pages. To create a GitHub Release with a wheel,
+push a `v<version>` tag matching `[project].version` in `pyproject.toml`. The
+release job runs only after both CI matrix jobs pass.
