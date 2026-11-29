@@ -1,0 +1,683 @@
+<!-- rumdl-disable MD013 -->
+
+# Sibling Repository Split Tasks
+
+Status: Approved; post-base-split clean-break scope added by user direction on
+2026-11-27; local sibling wheels are the dependency source until feature work
+is complete, with final packaging afterward.
+
+## Prerequisites
+
+- Spec: `spec.md` — approved by the user on 2026-11-23.
+- Plan: `plan.md` — approved by the user on 2026-11-26; task-list approval is
+  separately approved by the user on 2026-11-26.
+- Data model: none.
+- Contracts: use released DAR contracts where available. The MLX inspection and
+  Fastmail workflow-host contracts must be approved and implemented in DAR,
+  then verified through local DAR wheels before base-split acceptance. Their
+  final DAR package build follows feature completion under T019.
+- Implementation discipline: write/update focused tests first, observe the
+  expected failure, then implement and rerun tests.
+
+## Cited Inputs
+
+- `specs/repository-split/discovery.md` — confirmed two-repository manifest.
+- `specs/openai-compatible-external-adapter/` — candidate adapter behavior,
+  accepted fake-transport coverage, and current public export inventory.
+- `specs/external-model-adapter-protocol/` — DAR public adapter boundary.
+- `specs/model-execution-plugin-interface/` — future runner plugin boundary to
+  reconcile against each inventoried candidate.
+- `specs/fastmail-inbox-triage/validation.md` — accepted redacted v4 receipt and
+  offline test evidence; live checks require separate authorization.
+- `specs/multimodal-model-runner-protocol/validation.md` — accepted floorplan
+  baseline command and 160-test result.
+- `pyproject.toml`, `docs/Makefile`, `.mise.toml`, CI workflows — repository
+  scaffold and build-support source of truth; inspect at bootstrap.
+- `HEAD` commit `d4fbc35471bdc8c3ddba78886bdbc41cf4a28b23` — pinned starting
+  source; current working-tree `poetry.lock` edits are not included.
+
+## Task List
+
+### M0 — Freeze baseline and inventory
+
+- [x] T001 [tests, baseline] Run and record the pinned-source offline comparison
+  commands before changing ownership.
+  - Owner: migration owner.
+  - Spec: FR-002, FR-005.
+  - Plan: M0; Verification Strategy.
+  - Files/components: pinned DAR worktree at
+    `d4fbc35471bdc8c3ddba78886bdbc41cf4a28b23`; create/update
+    `specs/repository-split/migration-inventory.md`.
+  - Depends on: none.
+  - Validation:
+    `poetry run pytest tests/test_transformers_peft_model.py tests/test_qwen25_vl_3b_grpo_converter.py tests/test_dar_authoring_runner.py tests/test_local_model_runners.py -q`;
+    `poetry run pytest tests/test_fastmail_triage_model.py tests/test_fastmail_triage_report.py tests/test_fastmail_live_probe.py tests/test_fastmail_support_probe_script.py tests/test_dar_authoring_runner.py tests/test_dar_authoring_mcp_tools.py -q`;
+    `poetry run pytest -q`; `poetry run ruff check src tests`.
+  - Evidence: exact output, environment/tool versions, test counts, and
+    accepted evidence references recorded before extraction. Do not run live
+    Fastmail or model checks.
+
+- [x] T002 [discovery] Classify every affected file and public entry point.
+  - Owner: migration owner.
+  - Spec: FR-002, FR-005.
+  - Plan: M0; Affected Areas.
+  - Files/components: all model/provider-specific files under
+    `src/dynamic_agent_runner/` and `workflow_host/`; floorplan fixture,
+    probes, scripts, tests, docs, and related specs; Fastmail modules, probes,
+    fixtures, tests, docs, and related specs; `src/dynamic_agent_runner/__init__.py`,
+    CLI entry points, CI, scripts, and inbound references.
+  - Depends on: T001.
+  - Validation: compare each `rg --files` inventory with the ownership table;
+    `rg` references for every moved module, CLI command, fixture, and script;
+    record source test ID, owning repo, retained/migrated destination test ID,
+    and exact destination command for every baseline behavior.
+  - Evidence: `migration-inventory.md` contains one `DAR`, `ADAPTERS`,
+    `EXAMPLES`, or `retire` disposition and rationale per path and affected
+    test case, including exact retained DAR and migrated examples checks. For a
+    mixed source file, record the retained file owner plus each extracted
+    symbol, new destination path, and provenance exception. Record a public API
+    disposition (retain, bridge, versioned move, or retire) for each known
+    import/command/script entry point.
+
+- [x] T003 [gate] Approve the M0 baseline and inventory, confirm local checkout
+  paths and versioned API move policy, before repository bootstrap.
+  - Owner: repository owner and migration owner.
+  - Spec: FR-003, FR-005; migration invariants.
+  - Plan: M0/M1; Contracts and Compatibility; Risks.
+  - Files/components: `migration-inventory.md`, plan decision record, target
+    repository metadata.
+  - Depends on: T001 and T002.
+  - Validation: user accepts the recorded baseline and inventory and directs
+    the split into local sibling repositories. Initialize both local
+    repositories without remotes. Use versioned moves for adapter-owned public
+    classes/factories; do not add DAR shims that import siblings. Gate public
+    removal on destination acceptance and a documented release boundary.
+    Defer remote creation/publication until explicitly requested.
+  - Evidence: baseline exception and ownership inventory are recorded; paths
+    are `../dynamic-agent-adapters` and `../dynamic-agent-examples`; both are
+    local staging checkouts initialized on `main` with no remotes. Per the
+    user's correction, these checkouts do not count as the official sibling
+    repositories until their GitHub remotes are set up.
+
+### M1 — Bootstrap sibling repositories
+
+- [x] T004 [tests, RED] Add CI/scaffold checks for each repo's shared lifecycle
+  commands and dependency direction before adding implementation content.
+  - Owner: destination repository maintainers.
+  - Spec: FR-001, FR-004.
+  - Plan: M1; Verification Strategy.
+  - Files/components: the empty destination checkouts confirmed in T003; add
+    `scripts/check_repo_scaffold.py` and CI wiring before package content.
+  - Depends on: T003.
+  - Validation: run `python scripts/check_repo_scaffold.py` and observe the
+    expected failure for missing package/build/docs configuration; use a
+    temporary fixture to verify the CI check rejects an
+    `dynamic-agent-adapters` dependency/import on `dynamic-agent-examples`.
+  - Evidence: checks name missing required scaffold paths and lifecycle
+    commands, and reject the forbidden adapter-to-examples edge without
+    installing dependencies, importing the fixture, or making network calls.
+    Completed TDD-first in DAR: 10 focused tests pass; the same checker/test
+    pair and CI invocation are present in both sibling scaffolds.
+
+- [ ] T005 [implementation] Create both repositories with identical Poetry
+  package scaffolding and explicit build-tool provisioning.
+  - [x] T005a — adapter scaffold passes its clean lifecycle; package version
+    0.1.0 targets DAR `>=0.1.28,<0.2.0`, the lowest released DAR wheel in
+    which the external-adapter contract has been verified.
+  - [x] T005b-local — installed local DAR 0.1.28, adapter 0.1.0, and examples
+    0.1.0 wheels into a temporary target and ran both sibling suites: adapters
+    passed 189 tests; examples passed 43 with one operator-gated skip. This is
+    the dependency source for feature-development checks until feature work is
+    complete.
+  - [ ] T005b-index — deferred until final packaging: resolve sibling package
+    versions from configured indexes, generate/verify the portable lockfile,
+    and run a clean declared-index install. This does not block feature work;
+    final package artifacts must be available before this check can pass.
+  - [x] T005c — added identical package-build helpers and package-specific build setup
+    to both staging checkouts. The
+    helpers use the root build's version convention, pin `build==1.6.1`, and
+    produce PEP 517 distributions. TDD and scaffold tests passed; this
+    OCI-specific scaffolding was later removed by user direction. The
+    identical scaffold checkers also accept
+    `--staging` to allow the intentionally deferred missing examples lockfile;
+    their default and CI checks still require `poetry.lock`.
+  - [x] T005d — establish the official GitHub remote for each sibling. Both
+    repositories now have `origin` configured and `main` pushed (adapters
+    `a0d500c`, examples `ae5bc1b`). Git builds have no OCI Build guidance or
+    configuration requirement; package publication remains separate.
+  - Owner: destination repository maintainers.
+  - Spec: FR-004.
+  - Plan: M1; Migration and Rollback.
+  - Files/components: each repo's `pyproject.toml`, lockfile, `.mise.toml`,
+    `README.md`, `src/`, `tests/`, `scripts/`, `docs/files/`, generated
+    `docs/source/`, CI, and version/release metadata.
+  - Depends on: T004.
+  - Validation in each repository: build packages; run sibling tests against
+    locally installed wheels; run Ruff and Sphinx. Defer Poetry index resolution
+    and portable-lock verification to T005b-index after final packaging.
+  - Evidence: development validation builds and sibling-wheel test suites pass
+    without undeclared PATH tools; Python compatibility and dependency ranges
+    are documented.
+    Current status: T005a passed all five lifecycle commands. Local wheels now
+    pass the full sibling suites for development. For T005b-index, an outside-
+    sandbox Poetry 2.5.2 install reached both configured Artifactory sources,
+    but both returned authorization errors for the unpublished adapter package.
+    No lockfile was generated. The examples environment has no pytest, Sphinx,
+    or lockfile; Ruff, `poetry build`, and `poetry check` pass. Its scaffold
+    checker reports only the missing lockfile. No sibling path dependency or
+    package publication was used. T005 remains open for the post-feature
+    declared-index/lockfile gate; the index gate does
+    not block local feature work.
+
+### M2 — Extract reusable adapters
+
+- [x] T006 [tests, RED] Add adapter-distribution contract tests for public DAR
+  imports, wheel installation, fake-transport invocation, and API compatibility.
+  - Owner: adapter repository maintainer.
+  - Spec: FR-001, FR-003, FR-004.
+  - Plan: M2; Architecture and Data Flow; Verification Strategy.
+  - Files/components: adapter repo tests for
+    `OpenAICompatibleExternalAdapter`, its async variant, and public factories;
+    DAR `DARExternalAdapterProtocol`/facade execution path.
+  - Depends on: T001, T003, and T005a; adapter extraction may proceed while the
+    examples scaffold resolves its unpublished optional adapter dependency,
+    because DAR source removal remains gated on all destination acceptance.
+  - Validation: build the adapter wheel, install it beside a released DAR
+    distribution, and run fake-transport tests; observe RED for the absent
+    adapter implementation before moving it. The same installed-wheel
+    invocation check must pass before source removal. T009 extends coverage to
+    the full declared compatibility matrix.
+  - Evidence: the sync/async installed-wheel checks failed before transfer
+    (`ModuleNotFoundError`) and pass after transfer through DAR 0.1.28's public
+    facade; no live endpoint calls ran. `tests/test_openai_compatible_external.py`
+    supplies the broader fake-only regression coverage.
+
+- [x] T007 [implementation] Move the OpenAI-compatible adapter module into the
+  adapter package using path-filtered Git history.
+  - Owner: adapter repository maintainer.
+  - Spec: FR-002, FR-003, FR-005.
+  - Plan: M2; Affected Areas; Migration and Rollback.
+  - Files/components: source
+    `src/dynamic_agent_runner/openai_compatible_external.py` and
+    `tests/test_openai_compatible_external.py`; destination adapter module and
+    tests; the relevant adapter spec/README section. Filter history for both
+    source code and tests.
+  - Depends on: T001, T005a, and T006.
+  - Validation: destination focused adapter tests and wheel build; pass the
+    installed-wheel invocation check from T006; compare exported imports
+    against `migration-inventory.md`; inspect `git log` and `git blame` on the
+    migrated module.
+  - Evidence: adapter module, regression tests, and its four-file feature spec
+    are present in the sibling. Filtered history retains the implementation
+    commit and spec history (`git log`/`git blame` verified); installed wheel
+    invokes through the DAR 0.1.28 public facade and all 26 destination tests
+    pass. DAR source remains until T014.
+
+- [x] T008 [tests, implementation] Transfer the native provider wrappers and
+  every other adapter-owned row in the approved inventory.
+  - [x] T008a — move the six standalone decision adapters and their focused
+    fake-only tests. RED produced six missing-package import errors; GREEN
+    passed 110 decision tests through the installed adapter wheel. Full adapter
+    suite now passes 136 tests.
+  - [x] T008b1 — extract Apple Foundation Models and llama.cpp external
+    wrappers into `dynamic_agent_adapters.native_external`; RED was observed
+    for missing destination modules, and four destination tests pass from the
+    installed wheel beside the released DAR dependency.
+  - [x] T008b2a — after approval of
+    `specs/mlx-external-adapter-inspection/spec.md`, add the public MLX
+    inspection/health contract in DAR. Focused tests observed RED for the
+    missing helpers and pass against the source tree; Ruff and docs build pass.
+    The local DAR validation wheel also passes the adapter installed-wheel
+    invocation gate below; this is development validation, not final packaging.
+  - [x] T008b2 — complete the MLX external wrapper transfer. The sync and
+    async wrappers, public exports, focused facade test, and migration docs now
+    consume `describe_mlx_external_adapter` and
+    `probe_mlx_external_adapter` without private state. The installed local
+    validation wheels passed the full adapter suite (191 tests), including the
+    MLX sync/async facade invocation. Final release packaging remains T019.
+  - [x] T008c — moved the Qwen3 MLX codec/backend and manual compatibility
+    runner. Fake-only installed-wheel coverage passes on DAR 0.1.28; optional
+    `mlx` metadata is present. Filtered history is preserved at
+    `history/qwen3` in the adapters repo, including original module/spec
+    commits and author blame. No live MLX qualification ran.
+  - Owner: adapter repository maintainer, with DAR maintainer for mixed modules.
+  - Spec: FR-002, FR-003, FR-005.
+  - Plan: M2; Affected Areas; Migration and Rollback.
+  - Files/components: the external-adapter wrapper factories in
+    `src/dynamic_agent_runner/apple_foundation_models.py`, `local_models.py`,
+    and `mlx_models.py`, including the Apple/llama.cpp wrappers transferred in
+    T008b1 and MLX wrappers transferred in T008b2; their tests in
+    `tests/test_native_model_adapter_migration.py`; `mlx_local_embedding.py`
+    and its tests if T002 assigns that contract to ADAPTERS; and every remaining
+    `ADAPTERS` row in `migration-inventory.md`. Keep generic native loading,
+    model material handling, runner catalogs, and host lifecycle in DAR.
+  - Depends on: T002, T003, T005a, and T007. T008a, T008b1, T008b2, and T008c
+    are complete; the MLX sub-slice passed its installed local-wheel gate.
+    Additive transfer does not
+    remove DAR source; final cleanup still depends on both sibling gates.
+  - Validation: for each inventory row, add or port fake-only tests before
+    moving its implementation; observe the installed-wheel invocation test fail
+    before transfer and pass before source removal; install the resulting
+    package beside the supported released DAR wheel or local DAR wheel for a
+    new contract, and invoke through the public seam; then check filtered
+    history with `git log`/`git blame`. If a source
+    file mixes adapter and DAR-owned code, extract a focused module first and
+    record any path-history exception.
+  - Evidence: every `ADAPTERS` row is moved with passing destination coverage;
+    if a row needs a new DAR contract, T008 remains open until that contract is
+    separately approved, implemented, and locally wheel-tested before the
+    adapter moves. Never treat a deferred
+    row as a completed extraction or infer a new contract from model metadata.
+
+- [x] T009 [implementation] Complete adapter version metadata, supported DAR
+  range, migration guide, and compatibility CI matrix.
+  - Owner: adapter repository maintainer.
+  - Spec: FR-001, FR-003, FR-004.
+  - Plan: M2; Contracts and Compatibility; M5.
+  - Files/components: adapter `pyproject.toml`, README, `MIGRATION.md`, docs,
+    CI, and release notes.
+  - Depends on: T008.
+  - Validation: install locally built DAR and adapter wheels into isolated
+    targets for the declared DAR/Python matrix and run the full adapter suite;
+    package build and `poetry run ruff check src tests`. Defer index resolution
+    and portable-lock verification to T005b-index.
+  - Evidence: versions and imports are reproducible; incompatible DAR
+    combinations fail clearly before release. Adapter metadata, README/docs,
+    migration guide, and CI now target `>=0.1.29,<0.2.0` and the Python
+    3.13/3.14 × DAR 0.1.29 matrix. The adapter wheel metadata now requires
+    `>=0.1.29,<0.2.0`; its full suite passed 191 tests beside a local DAR source
+    wheel installed with `--no-deps`, plus Ruff and warning-clean Sphinx. The
+    released DAR 0.1.28 wheel passed the other 190 installed-wheel tests. T008
+    is complete. GitHub run
+    [46233382577](https://github.com/bob-schumaker/dynamic-agent-adapters/actions/runs/46233382577)
+    passed adapter CI on Python 3.13 and 3.14 against DAR's remote `develop`
+    branch; its release job was skipped because the event was not a version
+    tag. This is development-branch CI evidence, not a released-version matrix.
+    On 2026-11-29, a temporary DAR 0.1.29 wheel was built from a
+    temporary copy of the current source (only the wheel metadata version was
+    set to 0.1.29), then installed with the existing adapter wheel into a
+    temporary target. Both imports resolved from that target; the adapter suite
+    passed 182 tests on Python 3.13 and 182 on Python 3.14. This validates the
+    approved minimum against current DAR APIs on both supported Python versions
+    without changing source version metadata. The local wheel was not published.
+    An offline install attempt using the adapter wheel with installed DAR 0.1.28
+    failed specifically because the required DAR range starts at 0.1.29. T009's
+    local-wheel compatibility gate is complete; the checked-in lock still
+    resolves DAR 0.1.28 and declared-index/portable-lock resolution remains
+    deferred to T005b-index and T019.
+
+### M3 — Extract task workflows
+
+- [ ] T010 [tests, RED] Add examples-repo offline acceptance tests for floorplan
+  and Fastmail before moving workflow implementations.
+  - [x] T010a — floorplan tests now target the examples package; expected RED
+    was observed before the probe moved. The full examples suite passes against
+    compatible installed local wheels (latest: 52 passed, 1 skipped); the
+    index-dependent Poetry environment remains a separate T005b-index gate.
+  - [ ] T010b — implement the required DAR workflow-host contracts and
+    Fastmail acceptance tests with local wheels.
+    - [x] T010b1 [DAR contract] Implement host semantic MCP bindings from
+      `specs/host-semantic-mcp-bindings/spec.md`, `plan.md`, and `tasks.md`.
+      The user approved the host registration shape, callback schemas, and
+      bounded JSON limits on 2026-11-28. Focused Fake-MCP, runner, and host
+      registration tests observed RED before implementation and now pass;
+      current source uses host registrations and retains generic pass-through
+      for unmatched tools. The full DAR suite passed (3,196 tests), Ruff and
+      docs build pass. The focused MCP, runner, and host suite also passed
+      (124 tests) against the installed local DAR validation wheel. Fastmail
+      acceptance remains under T010b3 after model composition.
+    - [x] T010b1b [design] Reuse DAR's existing package-declared
+      `terminal_output_processors` contract for Fastmail report normalization.
+      `runner.py` already runs exact package assets through the bounded local
+      tool sandbox; no new DAR output-schema API is needed. Keep the report
+      semantics in examples and remove the adapter-ID branch only after the
+      migrated workflow declares its processor.
+    - [x] T010b2a [design] User selected workflow-construction-time source
+      resolution on 2026-11-27. The draft now resolves pattern/source requests
+      before package identity is committed; changing model material creates a
+      new package revision. Exact material digests remain integrity data, not
+      model admission keys.
+    - [ ] T010b2 [DAR contract] Implement host model adapter composition from
+      the approved `specs/host-model-adapter-composition/spec.md` and
+      `plan.md`. Reconcile
+      `workflow-model-materials` and `local-model-runner-interface` so DAR
+      resolves the model pattern and authorized sources into the existing
+      sealed lock at construction, while receiver execution remains exact and
+      fail-closed. On 2026-11-29 the user approved a pattern plus ordered typed
+      sources and deterministic enumeration of explicitly supplied regular
+      files/directories, rejecting symlinks, special files, missing paths, and
+      unreadable entries. Local files are stored immutably in a DAR-owned
+      host-bound content-addressed store; Hub sources remain portable and are
+      pinned at construction. Pattern-specific loaders and source resolution
+      remain DAR-owned. Tests must observe RED before implementation, then
+      verify construction, host binding, and runtime using local DAR wheels.
+      Current progress: DAR-owned pattern resolution, selected-file local CAS
+      and Hub materialization, four initial closure selectors, bounded shard
+      index validation, public request/binding API, and pre-finalization lock
+      sealing are implemented. Focused composition and binding tests pass.
+      A shared DAR-owned host store root is now used by construction and
+      prepared-material runtime code; local preparation tests prove matching
+      store success and foreign-store refusal without Hub fallback. Pattern-
+      derived runner/profile selection passes for all three Transformers
+      contracts with varying model/repository identities and no per-model
+      allowlist. Standard causal-LM and causal-LM-plus-PEFT loaders now select
+      AutoTokenizer/AutoModelForCausalLM and optional PeftModel from DAR-owned
+      patterns, always local-only and with remote code disabled. Fake-loader
+      generation and configured-host tests pass. The single-GGUF pattern now
+      derives a generic preparation recipe and reloadable host profile without
+      model-specific IDs and runs end-to-end from its matching content store;
+      an invocation on another host fails with `material_unavailable` without
+      loading the backend. The GGUF source request also supports an optional
+      exact Hub filename for repositories with multiple quantizations; the
+      DAR pattern validates it, with ambiguity still rejected when omitted.
+      Full-suite/local-wheel verification is complete; installed-wheel
+      Fastmail package-runtime acceptance remains open. See T3/T4 in
+      `specs/host-model-adapter-composition/tasks.md`.
+    - [ ] T010b3 [examples acceptance] Run Fastmail's offline acceptance cases
+      against the approved local DAR contracts and locally built examples wheel.
+      The accepted v4 package bytes are recovered and verified; its descriptor
+      requires DAR 0.2.1, while the published project metadata remains DAR
+      0.1.21 and the examples dependency range ends before 0.2.0. On
+      2026-11-29, a temporary wheel built from current DAR source with version
+      0.2.1 and the local examples 0.1.0 wheel passed the full Fastmail test
+      set (27 tests) from installed wheel imports. The wheels were installed
+      with `--no-deps`; this verifies code compatibility, not the declared
+      dependency-resolution gate. The accepted-package host-runtime test and
+      successor package generation through DAR authoring remain open. Its
+      Qwen GGUF is absent from the configured local cache; no model download
+      was attempted. The authorized authoring path requires host-provided
+      `dar-package` plus a host-issued material-set ID, and neither is exposed
+      in this environment. Continue only in that host-authorized context;
+      never substitute a different model, use internal APIs as an authoring
+      bypass, or rewrite the accepted package identity.
+  - Owner: examples repository maintainer.
+  - Spec: FR-002, FR-004, FR-005.
+  - Plan: M3; Verification Strategy.
+  - Files/components: add `tests/test_floorplan_workflow.py`,
+    `tests/test_floorplan_probe.py`, and Fastmail tests in
+    `tests/test_fastmail_triage_model.py`,
+    `tests/test_fastmail_triage_report.py`,
+    `tests/test_fastmail_live_probe.py`, and
+    `tests/test_fastmail_support_probe_script.py`; derive cases from the pinned
+    baseline and accepted v4 behavior; fakes only.
+  - Depends on: T001, T002, and the relevant M1 scaffold subtask. T010a is
+    independent of Fastmail. T010b2 requires approval of its source-material
+    boundary; T010b3 requires the local semantic MCP and model-composition
+    contract wheels and a runtime compatible with the accepted package.
+    Do not wait for a public release.
+  - Validation: for each DAR contract, run focused fake-only tests and observe
+    RED before implementation; then run the Fastmail acceptance suite using
+    local wheels. No live Fastmail or MCP calls.
+  - Evidence: test cases cover floorplan composition/output validation and
+    Fastmail bounded read-only report behavior without live calls or retained
+    mailbox content.
+
+- [x] T011 [implementation] Transfer floorplan workflow assets and related
+  tests/docs/history to `dynamic-agent-examples`.
+  - Transfer and filtered history are complete. The full examples suite passes
+    against local wheels: 43 tests passed and one operator-gated test skipped.
+    T005b-index remains a post-feature package gate.
+  - Owner: examples repository maintainer.
+  - Spec: FR-002, FR-005.
+  - Plan: M3; Affected Areas.
+  - Files/components: `tests/fixtures/natural-language-workflow-authoring/floorplan-svg/`;
+    `src/dynamic_agent_runner/workflow_host/floorplan_mps_completion_probe.py`;
+    floorplan-focused tests/scripts/docs/specs as classified by T002.
+  - Depends on: T002 and T010a; T002 includes the T001 baseline before this
+    transfer. Use local wheels for installed-package validation while T005b-index
+    remains open.
+  - Validation: run the examples-owned floorplan cases identified in T002
+    against installed local wheels; run the validation package build, Ruff,
+    docs build, and representative `git log`/`git blame` checks. The clean
+    Poetry/index lifecycle remains tracked separately under T005b-index.
+  - Evidence: floorplan behavior from the 160-test source baseline passes in
+    examples; the full installed-wheel suite passed 43 tests with one
+    operator-gated skip, all three imports resolved from the temporary wheel
+    target, Ruff and warning-clean Sphinx passed, and `git log`/`git blame`
+    preserve the probe's source history. Keep the DAR source copy through
+    T013's M4 base-split acceptance; T014 removes it only in M5.
+
+- [ ] T012 [implementation] Transfer Fastmail workflow package, probes, fixtures,
+  tests/docs/evidence, and history to `dynamic-agent-examples`.
+  - [x] T012a — moved the pure bounded-report parser and its seven offline
+    tests into `dynamic_agent_examples.fastmail.report`, along with the six-file
+    Fastmail spec corpus and three deidentified fixtures. RED was observed
+    before the module moved; a local examples wheel was installed into a
+    temporary target and all seven tests passed with imports verified from that
+    wheel. The complete examples wheel suite now passes 52 tests with one
+    operator-gated skip. The `history/fastmail` ref preserves filtered
+    source/test/spec/fixture history. This slice uses no new DAR host-contract
+    APIs.
+  - [x] T012b — recover and transfer the exact accepted v4 package from the
+    host's DAR authoring staging directory. All four payload hashes, byte
+    counts, the manifest, and recomputed content digest match the accepted
+    identity. `tests/test_fastmail_package.py` observed RED before transfer and
+    passes against the copied package. The descriptor requires DAR 0.2.1;
+    retain that accepted metadata and gate runnable acceptance on a compatible
+    local DAR wheel.
+  - [ ] T012c — transfer the remaining Fastmail binding/model/probe/script
+    implementation and contract tests after semantic MCP and model composition
+    are consumed. The examples-owned binding, model, live probe, support
+    command, and fake-only tests are now present and pass from local wheels
+    (63 examples tests; Ruff and Sphinx pass).
+    Filtered module and dedicated-test history is preserved on the examples
+    ref `history/fastmail-runtime`; mixed-file test provenance remains a
+    function-history exception.
+    The report normalizer is an examples-owned executable asset that emits the
+    existing DAR terminal-processor envelope. Finalize it through DAR's
+    authoring path in a distinct package revision, then run compatible
+    installed-wheel acceptance. Keep accepted v4 byte-for-byte immutable; do
+    not hand-create its successor manifest or report acceptance before the
+    version gate passes. The pinned Qwen GGUF was checked by exact repository,
+    filename, and revision in DAR's configured Hugging Face cache and is not
+    cached. The Hub source now accepts an optional filename and the generic
+    GGUF pattern verifies it against repository metadata; ambiguity still
+    fails closed when omitted. This resolves the source-choice contract for
+    successor authoring. No model download was attempted.
+  - Owner: examples repository maintainer.
+  - Spec: FR-002, FR-005; Fastmail v4 remains read-only and bounded.
+  - Plan: M3; Affected Areas; Migration and Rollback.
+  - Files/components: `examples/fastmail-inbox-triage-qwen-v4/`;
+    task-specific `src/dynamic_agent_runner/workflow_host/fastmail_*.py`;
+    `scripts/run_fastmail_support_probe.py`; `tests/test_fastmail*` and related
+    `tests/test_dar_authoring_runner.py` cases; `tests/fixtures/fastmail-triage/`;
+    `specs/fastmail-inbox-triage/` and related docs, classified by T002.
+  - Depends on: T002 and T010; T002 includes the T001 baseline before this
+    transfer. Package transfer and integrity verification can proceed now;
+    executable acceptance remains gated on T010b's DAR contract wheels and
+    runtime compatibility.
+  - Validation: run the examples-owned Fastmail cases identified in T002 using
+    local sibling wheels, with `poetry run pytest tests/test_fastmail_triage_model.py tests/test_fastmail_triage_report.py tests/test_fastmail_live_probe.py tests/test_fastmail_support_probe_script.py -q`,
+    plus validation builds, Ruff, and docs. The existing redacted v4 receipt
+    remains the canonical accepted live evidence; make no live calls.
+  - Evidence: bounded one-call/read-only behavior and strict report validation
+    pass using fakes; receipt/evidence links resolve in the destination; useful
+    path history is retained where source Git history exists. The accepted
+    package was generated in DAR authoring staging and has no Git path history;
+    its manifest/receipt provide provenance. T012a proves the standalone report
+    validator; T012b proves exact package transfer and integrity, not runtime
+    compatibility or workflow acceptance. T012c and compatibility remain open.
+
+### M4 — Base split acceptance
+
+- [ ] T013 [gate] Accept the additive base split before any clean-break edits.
+  - Owner: DAR maintainer.
+  - Spec: FR-001 through FR-005.
+  - Plan: M4; Verification Strategy; base-split checkpoint.
+  - Files/components: DAR CI and focused tests for package independence,
+    dependency direction, `DARExternalAdapterProtocol`, generic runner/host
+    boundaries; all three repositories' lifecycle and migration evidence.
+  - Depends on: T009, T011, and T012. M2 compatibility and both M3
+    destination acceptance gates must pass; all required DAR contracts must be
+    approved, implemented, and
+    locally wheel-tested; T005d must establish both official remotes. Use local wheels for destination checks; T005b-index is
+    deferred. This is a review gate only; no moved source is removed here.
+  - Validation: run focused checks and observe failure for a deliberately
+    detected reverse dependency in a local temporary test fixture, without
+    executing arbitrary package code; run each repository's local-wheel
+    development lifecycle and compare every inventory row to its destination
+    and acceptance receipt.
+  - Evidence: every moved row has an accepted destination, dependencies point
+    only in the approved direction, and the base split is explicitly recorded
+    as accepted before any T014–T017 work begins. The DAR boundary checker,
+    its six focused tests (including a synthetic cycle and non-executed import
+    fixture) are implemented and pass. The OCI package-build invocation was
+    later removed by user direction.
+    T013 remains open until T005d, T009/T011/T012, and all M2/M3 acceptance
+    gates pass.
+
+### M5 — Post-base-split clean break
+
+- [ ] T014 [implementation] Remove transferred implementations and reconcile
+  DAR public APIs and consumers according to the approved migration inventory.
+  - Owner: DAR maintainer.
+  - Spec: FR-001, FR-002, FR-005, FR-006.
+  - Plan: M5; Contracts and Compatibility; Migration and Rollback.
+  - Files/components: DAR paths classified as moved; `src/dynamic_agent_runner/__init__.py`;
+    pyproject/lock metadata; CLI, docs, CI, tests, and inbound references.
+  - Depends on: T013 base-split acceptance and the inventory's approved,
+    versioned disposition for each affected entry point; preserve destination
+    copies and provenance throughout cleanup.
+  - Validation: DAR clean install/build/test/Ruff and affected docs checks;
+    public API compatibility checks for every inventory disposition; reverse
+    import/cycle checks.
+  - Evidence: DAR runs without siblings, has no duplicate moved implementation,
+    no moved floorplan/Fastmail task behavior remains in DAR, and every affected
+    public entry point follows the approved retain/bridge/versioned-move/retire
+    decision.
+
+- [ ] T015 [implementation] Rewrite `dynamic-agent-adapters` for canonical
+  ownership after base-split acceptance.
+  - Owner: adapter repository maintainer.
+  - Spec: FR-001, FR-003, FR-004, FR-006.
+  - Plan: M5; Contracts and Compatibility.
+  - Files/components: adapter `src/`, exports, tests, `pyproject.toml`,
+    `poetry.lock`, CI, README, `docs/files/`, adapter-owned specs, release and
+    migration notes, and any compatibility scripts.
+  - Depends on: T013 and the approved contract APIs in the local DAR wheel;
+    coordinate imports and public API disposition with T014. Verify final
+    published DAR compatibility after feature completion.
+  - Validation: remove source-checkout assumptions and stale DAR-root import
+    guidance; install the built wheel beside each supported DAR version; run
+    adapter tests, Ruff, docs, and compatibility CI from a clean environment.
+  - Evidence: adapter modules import only public DAR APIs, package metadata
+    records the intended support range, docs/tests use canonical package paths,
+    and no DAR-owned implementation is duplicated. Use local wheels through
+    feature completion; finalize lock/index checks after packaging.
+
+- [ ] T016 [implementation] Rewrite `dynamic-agent-examples` for canonical
+  ownership after base-split acceptance.
+  - Owner: examples repository maintainer.
+  - Spec: FR-001, FR-002, FR-004, FR-006.
+  - Plan: M5; Contracts and Compatibility; Affected Areas.
+  - Files/components: examples `src/`, package and script entry points, tests,
+    fixtures, `pyproject.toml`, `poetry.lock`, CI, README, `docs/files/`,
+    workflow-owned specs, and links to DAR/adapter contracts.
+  - Depends on: T013; Fastmail's approved and locally wheel-tested DAR
+    contracts, recovered accepted package, and verified runtime compatibility;
+    coordinate DAR reference removal with T014.
+  - Validation: install local sibling wheels with no sibling `PYTHONPATH` or
+    relative dependency; run examples tests, Ruff, docs, scripts' offline
+    checks, and the shared scaffold checker. Defer declared-index/lock
+    verification to T005b-index.
+  - Evidence: workflow references resolve from the examples package, adapter
+    use is optional and versioned, no task-specific branch remains a DAR
+    dependency, and no duplicate DAR implementation is carried. Confirm the
+    minimum DAR version against every imported public module: the current
+    `>=0.1.21` declaration is unverified because the `0.1.21` source tag lacks
+    multiple modules imported by the examples package. Use local DAR wheels
+    until final compatibility/distribution verification.
+
+- [ ] T017 [implementation] Reconcile cross-repository public names, versions,
+  links, and release/migration records.
+  - Owner: migration owner with all three maintainers.
+  - Spec: FR-001, FR-003, FR-004, FR-005, FR-006.
+  - Plan: M5; Contracts and Compatibility; Risks.
+  - Files/components: all three `pyproject.toml`/lockfiles, compatibility
+    matrix, package/API exports, README and Sphinx sources, CI workflows,
+    `specs/README.md`, `migration-inventory.md`, and release/migration notes.
+  - Depends on: T014, T015, and T016.
+  - Validation: search all three trees for moved module names, retired imports,
+    old CLI commands, sibling source paths, and stale links; verify every
+    public entry point against the inventory and versioned migration policy.
+  - Evidence: canonical GitHub remote links and package/version
+    support agree; generated docs are rebuilt from authored sources; no old
+    entry point is undocumented. Use local wheels for the M5 checks; complete
+    declared-index/lock verification later under T005b-index.
+
+### M6 — Final release-readiness verification
+
+- [ ] T018 [validation] Run the final three-repository lifecycle, compatibility,
+  ownership, and provenance matrix.
+  - Owner: migration owner, with each repository maintainer for its checks.
+  - Spec: FR-001 through FR-006.
+  - Plan: M6; Verification Strategy; Milestones.
+  - Files/components: all three repositories; `migration-inventory.md`,
+    `validation.md`, READMEs/release notes, compatibility matrix.
+  - Depends on: T014 through T017.
+  - Validation: validation builds and local-wheel installed tests in both
+    sibling repositories; Ruff, docs, and shared scaffold checks; DAR
+    build/test/Ruff and affected documentation checks;
+    focused floorplan/Fastmail and adapter installed-wheel checks; dependency
+    graph; `git log`/`git blame`; `git diff --check`.
+  - Evidence: every acceptance criterion maps to command/result and owning repo;
+    each history receipt records its source commit, filtered paths, filter
+    command and pinned tool version, resulting destination refs, representative
+    `git log`/`git blame` results, and any exception with its rationale. No
+    unowned or duplicate implementation, stale links, live-call requirement,
+    or unexplained history exception remains.
+
+### M7 — Final package build
+
+- [ ] T019 [release] Build final distributions after development and
+  acceptance work is complete.
+  - Owner: each sibling repository maintainer.
+  - Spec: FR-004, FR-006.
+  - Plan: M7; final package build.
+  - Files/components: accepted DAR, adapter, and examples revisions.
+  - Depends on: T018 and no remaining development changes.
+  - Validation: run `poetry build` against each accepted source revision and
+    verify wheel and source-distribution metadata for all three repositories.
+  - Evidence: final artifacts identify their accepted source revisions and pass
+    package metadata checks. Do not publish or release them as part of T019.
+
+## Checkpoints
+
+- M0 checkpoint: approved exact file/public API inventory and baseline receipt;
+  no file has moved.
+- M1 checkpoint: both clean destination repositories pass the shared lifecycle
+  commands.
+- M2 checkpoint: adapter wheel installs and runs through the released public
+  DAR seam with fake transports.
+- M3 checkpoint: floorplan and Fastmail pass offline destination acceptance.
+- M4 base-split checkpoint: all content has an accepted destination and all
+  destination gates pass; source copies remain available for rollback.
+- M5 clean-break checkpoint: DAR, adapters, and examples each have canonical
+  ownership and updated metadata, imports, tests, docs, and links.
+- M6 checkpoint: all acceptance evidence, compatibility ranges, and provenance
+  receipts are recorded; then T019 builds final distributable packages.
+- M7 checkpoint: final artifacts match the accepted source revisions;
+  publication remains a separate release action.
+
+## Validation
+
+- Per sibling destination: `poetry install --with dev --with docs`; `poetry build`;
+  `poetry run pytest -q`; `poetry run ruff check src tests`;
+  `make -C docs html`.
+- Pinned DAR source baseline: focused floorplan and Fastmail commands plus full
+  `poetry run pytest -q` and `poetry run ruff check src tests` from T001. Their
+  case-level outcomes are mapped to DAR/examples destination checks in T002.
+- Adapter: isolated wheel install/invocation test against declared DAR versions
+  with fake transports; exact CI command is finalized in T006 after confirming
+  tool availability and wheelhouse mechanics.
+- No live model/Hugging Face/Marimo/Fastmail or external-tool calls in ordinary
+  CI; accepted redacted v4 evidence is retained, and any new live check needs
+  separate authorization.
+
+## Domain and Boundary Notes
+
+- Domain assumptions verified: Fastmail remains a read-only bounded triage
+  workflow; floorplan rendering and SVG validation remain task-owned.
+- Bounded-context checks: adapter code translates provider/model interfaces;
+  workflow policy and tools remain in examples; host execution policy remains
+  exclusively DAR-owned.
