@@ -52,6 +52,9 @@ from dynamic_agent_runner.workflow_host.authorized_tools import (  # noqa: E402
     create_authorized_mcp_tool_bindings,
 )
 from dynamic_agent_runner.workflow_host.mcp_client import MCPClientConfiguration  # noqa: E402
+from dynamic_agent_runner.workflow_host.mcp_tools import (  # noqa: E402
+    SemanticMCPToolBinding,
+)
 from dynamic_agent_runner.workflow_host.mcp_binding import (  # noqa: E402
     MCPWorkflowCapabilityBindingError,
 )
@@ -732,6 +735,29 @@ def test_local_host_open_supplies_the_trusted_local_tool_executor(
     host = LocalWorkflowHost.open(tmp_path / "state")
 
     assert host._runner.local_tool_execution_available
+
+
+def test_local_host_open_installs_semantic_mcp_bindings(tmp_path: Path) -> None:
+    configure_local_host(
+        root=tmp_path / "state",
+        package_root=tmp_path / "packages",
+        model_id="local-model",
+        base_url="http://127.0.0.1:11434/v1",
+    )
+    semantic = SemanticMCPToolBinding(
+        workflow_tool_id="search_email",
+        remote_tool_name="list_unread",
+        model_input_schema={"type": "object", "additionalProperties": False},
+        model_output_schema={"type": "object"},
+        build_remote_arguments=lambda _arguments, _now: {},
+        project_result=lambda result: result,
+    )
+
+    host = LocalWorkflowHost.open(
+        tmp_path / "state", semantic_mcp_bindings=(semantic,)
+    )
+
+    assert host._runner._semantic_mcp_bindings == (semantic,)
 
 
 def test_local_host_enables_sealed_artifact_runner_only_with_a_resolver(
@@ -2023,6 +2049,10 @@ def test_host_open_constructs_apple_adapter_with_only_configured_alias(
         lambda: None,
     )
     monkeypatch.setattr(
+        "dynamic_agent_runner.apple_foundation_models._require_macos",
+        lambda: None,
+    )
+    monkeypatch.setattr(
         "dynamic_agent_runner.workflow_host.host.create_apple_foundation_model_async_adapter",
         lambda config: constructed_with.append(config) or adapter,
     )
@@ -2461,6 +2491,10 @@ def test_apple_host_runs_only_the_bound_read_only_mcp_callback(
         "dynamic_agent_runner.workflow_host.profiles.preflight_apple_foundation_models",
         lambda: None,
     )
+    monkeypatch.setattr(
+        "dynamic_agent_runner.apple_foundation_models._require_macos",
+        lambda: None,
+    )
     root = tmp_path / "state"
     configure_apple_local_host(
         root=root,
@@ -2577,6 +2611,10 @@ def test_apple_host_does_not_dispatch_an_unapproved_write_callback(
     )
     monkeypatch.setattr(
         "dynamic_agent_runner.workflow_host.profiles.preflight_apple_foundation_models",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        "dynamic_agent_runner.apple_foundation_models._require_macos",
         lambda: None,
     )
     root = tmp_path / "state"

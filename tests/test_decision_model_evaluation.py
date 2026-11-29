@@ -233,8 +233,12 @@ def test_receipt_contains_aggregates_but_no_transcript_or_prediction_payload(
 
 
 def test_preflight_records_exact_runtime_and_blocks_unapproved_or_missing_runtime(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(
+        "evaluate_decision_models.os.sysconf",
+        lambda name: 1 if name == "SC_PHYS_PAGES" else 24 * 1024**3,
+    )
     arguments = {
         "artifacts": [
             {"id": "jaredpalmer/kev-0.6b", "revision": "a" * 40},
