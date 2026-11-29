@@ -836,7 +836,10 @@ def test_generated_root_launches_isolated_author_and_invocation_actors(
         "    material = re.search(r'material_set_id is `([^`]+)`', prompt).group(1)\n"
         "    package = re.search(r'package name is `([^`]+)`', prompt).group(1)\n"
         "    def call(arguments, content=None):\n"
-        "        result = subprocess.run(['dar-package', *arguments], input=content, text=True, capture_output=True, check=True)\n"
+        "        result = subprocess.run(['dar-package', *arguments], input=content, text=True, capture_output=True, check=False)\n"
+        "        if result.returncode:\n"
+        "            with open(LOG, 'a', encoding='utf-8') as stream: stream.write(json.dumps({'dar_package_failure': arguments[0], 'returncode': result.returncode, 'stdout': result.stdout, 'stderr': result.stderr}) + '\\n')\n"
+        "            raise SystemExit(result.returncode)\n"
         "        print(result.stdout, end='')\n"
         "        return json.loads(result.stdout)\n"
         "    call(['project-authoring-materials', '--material-set-id', material])\n"
@@ -899,7 +902,9 @@ def test_generated_root_launches_isolated_author_and_invocation_actors(
     actors = [
         json.loads(line) for line in actor_log.read_text(encoding="utf-8").splitlines()
     ]
-    assert evidence.observed_status == "pending_human_review"
+    assert evidence.observed_status == "pending_human_review", (
+        evidence.failure_reason, evidence.author_return_code, actors
+    )
     assert [actor["mode"] for actor in actors] == ["author", "invoke"]
     assert actors[0]["cwd"] != actors[1]["cwd"]
     assert actors[0]["state_env"] == []
