@@ -66,6 +66,7 @@ from dynamic_agent_runner.workflow_host.mcp_surfaces import (
     MCPSurfaceSnapshotControlPlane,
     MCPSurfaceSnapshotError,
 )
+from dynamic_agent_runner.workflow_host.mcp_tools import SemanticMCPToolBinding
 from dynamic_agent_runner.workflow_host.local_tools import (
     execute_macos_sandbox_exec,
 )
@@ -96,8 +97,10 @@ from dynamic_agent_runner.local_model_preparation import (
     LocalModelPreparationCatalog,
     LocalModelPreparationService,
     PreparedArtifactSet,
+    prepared_transformers_composition_recipe,
     prepared_transformers_peft_recipe,
 )
+from dynamic_agent_runner.local_model_content_store import host_model_content_store
 from dynamic_agent_runner.workflow_host.artifact_tools import (
     ReviewedArtifactToolExecutor,
 )
@@ -318,6 +321,66 @@ def _reviewed_template_discovery(
         ) from error
 
 
+def _create_prepared_llama_cpp_adapter(
+    profile: LocalModelProfile,
+    resolve_prepared_set: Callable[[], object] | None,
+):
+    if resolve_prepared_set is None:
+        raise LocalWorkflowHostError("local model preparation is unavailable")
+    from dynamic_agent_runner.workflow_host.llama_cpp_model import (
+        create_deferred_prepared_llama_cpp_adapter,
+    )
+
+    adapter = create_deferred_prepared_llama_cpp_adapter(
+        model_id=profile.model_id,
+        resolve_prepared_set=resolve_prepared_set,  # type: ignore[arg-type]
+    )
+    if adapter.execution_profile_adapter_id != profile.adapter_id:
+        raise LocalWorkflowHostError("configured execution profile is unavailable")
+    return adapter
+
+
+def _create_model_pattern_adapter(
+    profile: LocalModelProfile,
+    *,
+    resolve_prepared_set: Callable[[], object] | None,
+    generation_worker_factory: object | None,
+    generation_worker_controller: object | None,
+):
+    if profile.adapter_id == "dar-pattern:llama-cpp-single-gguf-v1":
+        return _create_prepared_llama_cpp_adapter(profile, resolve_prepared_set)
+    if profile.runner_id not in {"transformers-peft-v1", "transformers-generate-v1"}:
+        raise LocalWorkflowHostError("configured execution profile is unavailable")
+    if resolve_prepared_set is None:
+        raise LocalWorkflowHostError("local model preparation is unavailable")
+    from dynamic_agent_runner.workflow_host.transformers_peft_model import (
+        DeferredTransformersPeftSingleImageAdapter,
+    )
+
+    adapter_options = (
+        {"loader_profile_id": profile.adapter_id.removeprefix("dar-pattern:")}
+        if profile.runner_id == "transformers-generate-v1"
+        else {}
+    )
+    adapter = DeferredTransformersPeftSingleImageAdapter(
+        model_id=profile.model_id,
+        adapter_id=profile.adapter_id,
+        resolve_prepared_set=resolve_prepared_set,  # type: ignore[arg-type]
+        **adapter_options,
+    )
+    if generation_worker_factory is not None:
+        from dynamic_agent_runner.workflow_host.transformers_peft_model import (
+            TRANSFORMERS_GENERATE_CAPABILITY,
+        )
+
+        adapter.bind_generation_worker(
+            factory=generation_worker_factory,
+            controller=generation_worker_controller,
+            capability=TRANSFORMERS_GENERATE_CAPABILITY,
+        )
+    return adapter
+
+
 def _create_model_adapter(
     profile: LocalModelProfile,
     *,
@@ -336,29 +399,16 @@ def _create_model_adapter(
         )
     if profile.adapter_id == FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID:
         return create_fastmail_triage_llama_cpp_adapter(profile)
-    if profile.runner_id == "transformers-peft-v1":
-        if resolve_prepared_set is None:
-            raise LocalWorkflowHostError("local model preparation is unavailable")
-        from dynamic_agent_runner.workflow_host.transformers_peft_model import (
-            DeferredTransformersPeftSingleImageAdapter,
+    if profile.adapter_id.startswith("dar-pattern:") or profile.runner_id in {
+        "transformers-peft-v1",
+        "transformers-generate-v1",
+    }:
+        return _create_model_pattern_adapter(
+            profile,
+            resolve_prepared_set=resolve_prepared_set,
+            generation_worker_factory=generation_worker_factory,
+            generation_worker_controller=generation_worker_controller,
         )
-
-        adapter = DeferredTransformersPeftSingleImageAdapter(
-            model_id=profile.model_id,
-            adapter_id=profile.adapter_id,
-            resolve_prepared_set=resolve_prepared_set,  # type: ignore[arg-type]
-        )
-        if generation_worker_factory is not None:
-            from dynamic_agent_runner.workflow_host.transformers_peft_model import (
-                TRANSFORMERS_GENERATE_CAPABILITY,
-            )
-
-            adapter.bind_generation_worker(
-                factory=generation_worker_factory,
-                controller=generation_worker_controller,
-                capability=TRANSFORMERS_GENERATE_CAPABILITY,
-            )
-        return adapter
     if profile.adapter_id == "hosted-openai-adapter-v1":
         return create_hosted_openai_adapter(profile)
     if resolve_prepared_set is not None and runners is not None:
@@ -420,7 +470,11 @@ def _dar_owned_generation_worker_pair(
 def _dar_owned_transformers_generation_bindings() -> tuple[
     CapabilityCatalog, ExecutionDescriptorValidatorRegistry, ModelRunnerRegistry
 ]:
-    """Return exact receiver registrations for DAR's Transformers worker ABI."""
+    """Return DAR-owned runner contracts for Transformers and single-GGUF."""
+
+    from dynamic_agent_runner.workflow_host.capabilities import (
+        BUILTIN_CAPABILITY_CONTRACTS,
+    )
 
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         TRANSFORMERS_GENERATE_CONVERTER_CONTRACT,
@@ -430,9 +484,14 @@ def _dar_owned_transformers_generation_bindings() -> tuple[
 
     runner_contract = TRANSFORMERS_GENERATE_MODEL_EXECUTION_CONTRACT
     converter_contract = TRANSFORMERS_GENERATE_CONVERTER_CONTRACT
+    llama_contract = next(
+        contract
+        for contract in BUILTIN_CAPABILITY_CONTRACTS
+        if contract.capability_id == "model.execution.llama-cpp.v1"
+    )
     return (
         CapabilityCatalog(
-            (converter_contract, runner_contract),
+            (converter_contract, runner_contract, llama_contract),
             (
                 CapabilityProvider(
                     "dar-transformers-generate-converter-v1",
@@ -444,6 +503,19 @@ def _dar_owned_transformers_generation_bindings() -> tuple[
                     runner_contract,
                     conformance_passed=True,
                 ),
+                CapabilityProvider(
+                    "dar-llama-cpp-single-gguf-runner-v1",
+                    llama_contract,
+                    conformance_passed=True,
+                    conformance_vector_ids=frozenset(
+                        {
+                            "requested_features",
+                            "output_integrity",
+                            "resource_limits",
+                            "redacted_failure",
+                        }
+                    ),
+                ),
             ),
         ),
         ExecutionDescriptorValidatorRegistry(
@@ -454,7 +526,19 @@ def _dar_owned_transformers_generation_bindings() -> tuple[
                 ModelRunnerProvider(
                     "dar-transformers-generate-runner-v1",
                     runner_contract,
-                    (),
+                    tuple(
+                        (
+                            "transformers-generate-v1",
+                            "1",
+                            profile_id,
+                            "1",
+                        )
+                        for profile_id in (
+                            "transformers-causal-lm-v1",
+                            "transformers-causal-lm-peft-v1",
+                            "transformers-peft-single-image-v1",
+                        )
+                    ),
                     (
                         (
                             TRANSFORMERS_PEFT_GENERATION_V1_ABI.abi_id,
@@ -462,6 +546,11 @@ def _dar_owned_transformers_generation_bindings() -> tuple[
                             TRANSFORMERS_PEFT_GENERATION_V1_ABI.contract_digest,
                         ),
                     ),
+                ),
+                ModelRunnerProvider(
+                    "dar-llama-cpp-single-gguf-runner-v1",
+                    llama_contract,
+                    (("llama-cpp-v1", "1", "llama-cpp-single-gguf-v1", "1"),),
                 ),
             )
         ),
@@ -643,7 +732,7 @@ def configure_prepared_transformers_host(
         _validate_workspace_input_root(workspace_input_root)
     _validate_workspace_input_max_bytes(workspace_input_max_bytes)
     try:
-        recipe = prepared_transformers_peft_recipe(lock=lock, binding=binding)
+        recipe = _prepared_transformers_recipe(lock=lock, binding=binding)
         profile = LocalModelProfileControlPlane(
             store=PrivateStateStore(root)
         ).create_prepared_transformers(
@@ -1063,6 +1152,7 @@ class LocalWorkflowHost:
         mcp_client_factory: Callable[[MCPClientConfiguration], MCPConnectionClient]
         | None = None,
         mcp_connections: MCPConnectionControlPlane | None = None,
+        semantic_mcp_bindings: Sequence[SemanticMCPToolBinding] = (),
         reviewed_artifact_tool_executors: Mapping[str, ReviewedArtifactToolExecutor]
         | None = None,
         reviewed_capability_templates: Sequence[ReviewedCapabilityTemplate] = (),
@@ -1138,16 +1228,20 @@ class LocalWorkflowHost:
         prepared_transformers: (
             tuple[LocalModelPreparationService, PreparedArtifactSet] | None
         ) = None
-        if profile.runner_id == "transformers-peft-v1":
+        if profile.runner_id in {
+            "transformers-peft-v1",
+            "transformers-generate-v1",
+            "llama-cpp-v1",
+        }:
             prepared_transformers = _prepared_transformers_service(
                 root=root, profile=profile
             )
         generation_worker_factory: object | None = None
         generation_worker_controller: object | None = None
-        if (
-            generation_execution_host_policy is not None
-            and profile.runner_id == "transformers-peft-v1"
-        ):
+        if generation_execution_host_policy is not None and profile.runner_id in {
+            "transformers-peft-v1",
+            "transformers-generate-v1",
+        }:
             generation_worker_factory, generation_worker_controller = (
                 _dar_owned_generation_worker_pair(
                     store=store,
@@ -1299,6 +1393,12 @@ class LocalWorkflowHost:
                 mcp_bindings=mcp_bindings if mcp_client is not None else None,
                 mcp_client=mcp_client,
                 mcp_surfaces=surfaces if mcp_client is not None else None,
+                semantic_mcp_bindings=tuple(semantic_mcp_bindings),
+                mcp_max_response_bytes=(
+                    configuration.mcp_client_configuration.max_response_bytes
+                    if configuration.mcp_client_configuration is not None
+                    else 1_048_576
+                ),
                 action_ledger=(
                     WorkflowActionLedger(
                         store=store,
@@ -1400,7 +1500,10 @@ class LocalWorkflowHost:
     ) -> tuple[SealedArtifactOutputHandle, ...]:
         """Materialize and atomically publish one completed runner result."""
 
-        if not isinstance(result, MultimodalRunnerResult) or result.status != "completed":
+        if (
+            not isinstance(result, MultimodalRunnerResult)
+            or result.status != "completed"
+        ):
             return ()
         if (
             result.package_id != request.package_id
@@ -2330,7 +2433,7 @@ def _prepared_transformers_service(
         )
         binding = ModelExecutionBinding(**value["binding"])
         lock = parse_model_dependency_lock(value["lock"])
-        recipe = prepared_transformers_peft_recipe(lock=lock, binding=binding)
+        recipe = _prepared_transformers_recipe(lock=lock, binding=binding)
         if (
             profile.model_id != binding.logical_model_id
             or profile.adapter_id != recipe.adapter_id
@@ -2346,6 +2449,7 @@ def _prepared_transformers_service(
         catalog=LocalModelPreparationCatalog((recipe,)),
         cache_root=root / "model-materials",
         approved_cache_roots=(Path.home() / ".cache" / "huggingface" / "hub",),
+        local_store=host_model_content_store(root),
     )
     try:
         return service, service.resolve(
@@ -2355,6 +2459,14 @@ def _prepared_transformers_service(
         )
     except Exception:
         return service, PreparedArtifactSet(recipe=recipe, paths={})
+
+
+def _prepared_transformers_recipe(
+    *, lock: ModelDependencyLock, binding: ModelExecutionBinding
+):
+    if binding.execution_abi_id is None:
+        return prepared_transformers_composition_recipe(lock=lock, binding=binding)
+    return prepared_transformers_peft_recipe(lock=lock, binding=binding)
 
 
 def _read_configuration(root: Path) -> LocalWorkflowHostConfiguration:

@@ -58,6 +58,9 @@ from dynamic_agent_runner.workflow_host.mcp_surfaces import (  # noqa: E402
     MCPDiscoveredTool,
     MCPSurfaceSnapshotControlPlane,
 )
+from dynamic_agent_runner.workflow_host.mcp_tools import (  # noqa: E402
+    SemanticMCPToolBinding,
+)
 from dynamic_agent_runner.workflow_host.package_sources import (
     PackageSourceSelectionPolicy,
 )  # noqa: E402
@@ -1062,6 +1065,34 @@ def test_runner_rejects_a_locked_runner_before_sealed_input_loading(
     with pytest.raises(RunDarWorkflowError, match="model runner"):
         runner.run(
             RunDarWorkflowRequest(registration.workflow_id, "prepared-input"), now=NOW
+        )
+
+
+def test_runner_preserves_bounded_model_material_unavailable_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dynamic_agent_runner.local_model_preparation import (
+        LocalModelPreparationUnavailable,
+    )
+
+    runner, preparation, registration, _revision, _client = _runner(tmp_path)
+    prepared = preparation.prepare(
+        workflow_id=registration.workflow_id,
+        prompt="Answer me.",
+        now=NOW,
+    )
+    monkeypatch.setattr(
+        runner._model_adapter,
+        "create_response",
+        lambda _request: (_ for _ in ()).throw(
+            LocalModelPreparationUnavailable("material_unavailable")
+        ),
+    )
+
+    with pytest.raises(RunDarWorkflowError, match="material_unavailable"):
+        runner.run(
+            RunDarWorkflowRequest(registration.workflow_id, prepared.prepared_input_id),
+            now=NOW,
         )
 
 
@@ -2477,6 +2508,7 @@ def _tool_runner(
     body_from_artifact: bool = False,
     body_composed_from_artifact: bool = False,
     artifact_verifier: object | None = None,
+    semantic_mcp_bindings: tuple[SemanticMCPToolBinding, ...] = (),
 ):
     source = tmp_path / "packages" / "mail-reader"
     shutil.copytree(TEMPLATE_ROOT, source)
@@ -2905,6 +2937,7 @@ def _tool_runner(
             mcp_bindings=mcp_bindings,
             mcp_client=mcp_client,
             mcp_surfaces=surfaces,
+            semantic_mcp_bindings=semantic_mcp_bindings,
             action_ledger=(
                 WorkflowActionLedger(store=store, owner="local-os-user-v1:501:ada")
                 if side_effect or mixed
@@ -3486,6 +3519,80 @@ def test_runner_executes_one_registered_reviewed_read_only_mcp_workflow(
 
     assert result.output == {"message": "three unread messages"}
     assert mcp_client.calls == [("list_unread", {"folder": "inbox"})]
+
+
+def test_runner_resolves_host_semantic_mcp_binding_at_workflow_construction(
+    tmp_path: Path,
+) -> None:
+    semantic = SemanticMCPToolBinding(
+        workflow_tool_id="mail_lookup",
+        remote_tool_name="list_unread",
+        model_input_schema={
+            "type": "object",
+            "properties": {"folder": {"type": "string"}},
+            "required": ["folder"],
+            "additionalProperties": False,
+        },
+        model_output_schema={"type": "object"},
+        build_remote_arguments=lambda _arguments, _now: {"folder": "host-fixed"},
+        project_result=lambda _result: {"safe": True},
+    )
+    runner, preparation, mcp_client, _ = _tool_runner(
+        tmp_path, semantic_mcp_bindings=(semantic,)
+    )
+    prepared = preparation.prepare(
+        workflow_id="mail-reader", prompt="List unread email.", now=NOW
+    )
+
+    result = runner.run(
+        RunDarWorkflowRequest.from_mapping(
+            {
+                "format_version": 1,
+                "workflow_id": "mail-reader",
+                "prepared_input_id": prepared.prepared_input_id,
+            }
+        ),
+        now=NOW,
+    )
+
+    assert result.output == {"message": "three unread messages"}
+    assert mcp_client.calls == [("list_unread", {"folder": "host-fixed"})]
+
+
+def test_runner_rejects_semantic_binding_for_side_effecting_mcp_tool(
+    tmp_path: Path,
+) -> None:
+    semantic = SemanticMCPToolBinding(
+        workflow_tool_id="mail_send",
+        remote_tool_name="send_email",
+        model_input_schema={"type": "object"},
+        model_output_schema={"type": "object"},
+        build_remote_arguments=lambda arguments, _now: dict(arguments),
+        project_result=lambda result: dict(result),
+    )
+    runner, preparation, mcp_client, model_client = _tool_runner(
+        tmp_path,
+        side_effect=True,
+        semantic_mcp_bindings=(semantic,),
+    )
+    prepared = preparation.prepare(
+        workflow_id="mail-reader", prompt="ada@example.test\nWelcome!", now=NOW
+    )
+
+    with pytest.raises(RunDarWorkflowError, match="registered MCP capability"):
+        runner.run(
+            RunDarWorkflowRequest.from_mapping(
+                {
+                    "format_version": 1,
+                    "workflow_id": "mail-reader",
+                    "prepared_input_id": prepared.prepared_input_id,
+                }
+            ),
+            now=NOW,
+        )
+
+    assert mcp_client.calls == []
+    assert model_client.responses.calls == []
 
 
 def test_runner_executes_one_registered_reviewed_side_effecting_mcp_workflow(

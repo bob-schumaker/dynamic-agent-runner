@@ -206,6 +206,42 @@ tool. See :doc:`tool-registry` for recipes covering direct registrations,
 ``HostToolBinding``, MCP bindings, web search/fetch clients, workspace stores,
 and bounded subagent runners. DAR does not discover or start those services.
 
+When a workflow needs a model-facing tool with host-owned argument or result
+semantics, install a ``SemanticMCPToolBinding`` while opening
+``LocalWorkflowHost``. It binds one workflow tool ID to one fixed reviewed
+read-only remote tool. The model schema, argument builder, and result projector
+are host-owned; callbacks receive only JSON-like values and the invocation time.
+DAR validates the model schema, revalidates the reviewed remote surface,
+validates the built arguments against the discovered remote schema, caps the
+result, and validates the projected output before returning it to the model.
+
+.. code-block:: python
+
+   from dynamic_agent_runner.workflow_host.host import LocalWorkflowHost
+   from dynamic_agent_runner.workflow_host.mcp_tools import (
+       SemanticMCPToolBinding,
+   )
+
+   search_email = SemanticMCPToolBinding(
+       workflow_tool_id="search_email",
+       remote_tool_name="list_messages",
+       model_input_schema={"type": "object", "additionalProperties": False},
+       model_output_schema={"type": "object", "required": ["items"]},
+       build_remote_arguments=build_fixed_search,
+       project_result=project_messages,
+   )
+   host = LocalWorkflowHost.open(
+       "path/to/host-state",
+       semantic_mcp_bindings=(search_email,),
+   )
+
+Use this for trusted task-specific MCP policy, such as applying a fixed search
+window and removing fields before the model sees them. Do not put callback code
+or remote-tool selection in a workflow package. Duplicate host registration IDs
+and bindings that conflict with the reviewed read-only declaration fail closed;
+unmatched registrations remain dormant. Ordinary MCP bindings retain generic
+argument pass-through.
+
 .. header2:: Add policy and observation collaborators
 
 Supply a ``guardrail_registry`` when a workflow declares live input guardrails;

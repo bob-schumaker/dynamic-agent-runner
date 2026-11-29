@@ -15,6 +15,8 @@ from typing import Protocol
 from dynamic_agent_runner.errors import ModelExecutionError
 from dynamic_agent_runner.local_model_preparation import (
     PreparedArtifactSet,
+    TRANSFORMERS_CAUSAL_LM_PEFT_V1,
+    TRANSFORMERS_CAUSAL_LM_V1,
     TRANSFORMERS_PEFT_SINGLE_IMAGE_V1,
     _valid_loader_profile,
 )
@@ -169,8 +171,8 @@ class GeneratedCompletion:
     metadata: Mapping[str, object]
 
 
-DependencyLoader = Callable[[Path, Path], TransformersPeftBackend]
-PackedDependencyLoader = Callable[[Path, Path], TransformersGenerateBackend]
+DependencyLoader = Callable[[Path, Path | None], TransformersPeftBackend]
+PackedDependencyLoader = Callable[[Path, Path | None], TransformersGenerateBackend]
 ProcessorLoader = Callable[[Path], object]
 ImageDecoder = Callable[[bytes], object]
 
@@ -233,8 +235,20 @@ class TransformersGenerateRunner:
         processor_loader: ProcessorLoader | None = None,
     ) -> None:
         self._base, self._adapter = _verified_prepared_paths(prepared_set)
-        self._dependency_loader = dependency_loader or _load_default_backend
+        profile_id = prepared_set.recipe.loader_profile.profile_id
+        self._dependency_loader = dependency_loader or (
+            lambda base, adapter: _load_default_backend(
+                base, adapter, loader_profile=profile_id
+            )
+        )
         self._processor_loader = processor_loader
+        if self._processor_loader is None and profile_id in {
+            TRANSFORMERS_CAUSAL_LM_V1.profile_id,
+            TRANSFORMERS_CAUSAL_LM_PEFT_V1.profile_id,
+        }:
+            self._processor_loader = lambda base: _load_default_processor(
+                base, loader_profile=profile_id
+            )
         self._backend: TransformersGenerateBackend | None = None
         self._processor: object | None = None
 
@@ -443,11 +457,19 @@ class TransformersPeftGenerationWorkerRuntimeFactory:
             getattr(converter, "pack", None)
         ):
             raise ModelExecutionError("generation worker protocol invalid")
+        recipe = getattr(assets.prepared_set, "recipe", None)
+        profile = getattr(recipe, "loader_profile", None)
+        profile_id = getattr(
+            profile, "profile_id", TRANSFORMERS_PEFT_SINGLE_IMAGE_V1.profile_id
+        )
         return TransformersPeftGenerationWorkerRuntime(
             assets=assets,
             converter=converter,
             runner=TransformersGenerateRunner(
-                assets.prepared_set, processor_loader=_load_default_processor
+                assets.prepared_set,
+                processor_loader=lambda base: _load_default_processor(
+                    base, loader_profile=profile_id
+                ),
             ),
         )
 
@@ -470,6 +492,9 @@ class TransformersPeftPackedInputAdapter:
         _verified_prepared_paths(prepared_set)
         self._model_id = prepared_set.recipe.model_id
         self._adapter_id = prepared_set.recipe.adapter_id
+        self._multimodal_input = (
+            prepared_set.recipe.loader_profile == TRANSFORMERS_PEFT_SINGLE_IMAGE_V1
+        )
         self._converter = converter
         self._runner = runner or TransformersGenerateRunner(prepared_set)
         self._generation_budget = generation_budget
@@ -495,7 +520,7 @@ class TransformersPeftPackedInputAdapter:
     def capabilities(self) -> dict[str, bool]:
         return {
             "text_generation": True,
-            "multimodal_input": True,
+            "multimodal_input": self._multimodal_input,
             "json_mode": bool(getattr(self._runner, "supports_json_mode", False)),
         }
 
@@ -541,8 +566,9 @@ class TransformersPeftPackedInputAdapter:
         except ModelExecutionError:
             raise
         except Exception as error:  # noqa: BLE001 - converter errors vary.
-            raise ModelExecutionError("sealed converter input is unavailable") from error
-
+            raise ModelExecutionError(
+                "sealed converter input is unavailable"
+            ) from error
 
     def set_debug_fragment_recorder(
         self, recorder: Callable[[GenerationDebugFragment], None] | None
@@ -1156,16 +1182,23 @@ class _TransformersPrefixAllowedTokensFn:
         return list(allowed.allowed_tokens)
 
 
-def _verified_prepared_paths(prepared_set: PreparedArtifactSet) -> tuple[Path, Path]:
-    if (
-        prepared_set.recipe.loader_profile != TRANSFORMERS_PEFT_SINGLE_IMAGE_V1
-        or not _valid_loader_profile(prepared_set.recipe)
-    ):
+def _verified_prepared_paths(
+    prepared_set: PreparedArtifactSet,
+) -> tuple[Path, Path | None]:
+    profile = prepared_set.recipe.loader_profile
+    if profile is None or not _valid_loader_profile(prepared_set.recipe):
         raise ModelExecutionError("prepared artifact set is incompatible")
     try:
-        return prepared_set.group_path("base"), prepared_set.group_path("adapter")
+        if profile == TRANSFORMERS_CAUSAL_LM_V1:
+            return prepared_set.group_path("model"), None
+        if profile in {
+            TRANSFORMERS_CAUSAL_LM_PEFT_V1,
+            TRANSFORMERS_PEFT_SINGLE_IMAGE_V1,
+        }:
+            return prepared_set.group_path("base"), prepared_set.group_path("adapter")
     except KeyError as error:
         raise ModelExecutionError("prepared artifact set is incompatible") from error
+    raise ModelExecutionError("prepared artifact set is incompatible")
 
 
 def _decode_image(content: bytes) -> object:
@@ -1191,13 +1224,31 @@ def _validate_decoded_image(image: object) -> object:
     return image
 
 
-def _load_default_backend(base: Path, adapter: Path) -> TransformersPeftBackend:
-    from peft import PeftModel
-    from transformers import AutoModelForImageTextToText, AutoProcessor
+def _load_default_backend(
+    base: Path,
+    adapter: Path | None,
+    *,
+    loader_profile: str = "transformers-peft-single-image-v1",
+) -> TransformersPeftBackend:
+    if loader_profile == TRANSFORMERS_PEFT_SINGLE_IMAGE_V1.profile_id:
+        from transformers import AutoModelForImageTextToText, AutoProcessor
 
-    processor = AutoProcessor.from_pretrained(
-        base, local_files_only=True, trust_remote_code=False
-    )
+        processor = AutoProcessor.from_pretrained(
+            base, local_files_only=True, trust_remote_code=False
+        )
+        model_class = AutoModelForImageTextToText
+    elif loader_profile in {
+        TRANSFORMERS_CAUSAL_LM_V1.profile_id,
+        TRANSFORMERS_CAUSAL_LM_PEFT_V1.profile_id,
+    }:
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        processor = AutoTokenizer.from_pretrained(
+            base, local_files_only=True, trust_remote_code=False
+        )
+        model_class = AutoModelForCausalLM
+    else:
+        raise ModelExecutionError("prepared artifact set is incompatible")
     model_arguments: dict[str, object] = {
         "local_files_only": True,
         "trust_remote_code": False,
@@ -1205,14 +1256,15 @@ def _load_default_backend(base: Path, adapter: Path) -> TransformersPeftBackend:
     }
     mps = _mps_available()
     if mps:
-        model = AutoModelForImageTextToText.from_pretrained(base, **model_arguments)
+        model = model_class.from_pretrained(base, **model_arguments)
     else:
-        model = AutoModelForImageTextToText.from_pretrained(
-            base, device_map="auto", **model_arguments
+        model = model_class.from_pretrained(base, device_map="auto", **model_arguments)
+    if adapter is not None:
+        from peft import PeftModel
+
+        model = PeftModel.from_pretrained(
+            model, adapter, is_trainable=False, local_files_only=True
         )
-    model = PeftModel.from_pretrained(
-        model, adapter, is_trainable=False, local_files_only=True
-    )
     if mps:
         model.to("mps")
         model.eval()
@@ -1222,12 +1274,27 @@ def _load_default_backend(base: Path, adapter: Path) -> TransformersPeftBackend:
     )
 
 
-def _load_default_processor(base: Path) -> object:
-    from transformers import AutoProcessor
+def _load_default_processor(
+    base: Path,
+    *,
+    loader_profile: str = TRANSFORMERS_PEFT_SINGLE_IMAGE_V1.profile_id,
+) -> object:
+    if loader_profile in {
+        TRANSFORMERS_CAUSAL_LM_V1.profile_id,
+        TRANSFORMERS_CAUSAL_LM_PEFT_V1.profile_id,
+    }:
+        from transformers import AutoTokenizer
 
-    return AutoProcessor.from_pretrained(
-        base, local_files_only=True, trust_remote_code=False
-    )
+        return AutoTokenizer.from_pretrained(
+            base, local_files_only=True, trust_remote_code=False
+        )
+    if loader_profile == TRANSFORMERS_PEFT_SINGLE_IMAGE_V1.profile_id:
+        from transformers import AutoProcessor
+
+        return AutoProcessor.from_pretrained(
+            base, local_files_only=True, trust_remote_code=False
+        )
+    raise ModelExecutionError("prepared artifact set is incompatible")
 
 
 def _mps_available() -> bool:
@@ -1329,10 +1396,12 @@ class DeferredTransformersPeftSingleImageAdapter:
         model_id: str,
         adapter_id: str,
         resolve_prepared_set: Callable[[], PreparedArtifactSet],
+        loader_profile_id: str = TRANSFORMERS_PEFT_SINGLE_IMAGE_V1.profile_id,
     ) -> None:
         self._model_id = model_id
         self._adapter_id = adapter_id
         self._resolve_prepared_set = resolve_prepared_set
+        self._loader_profile_id = loader_profile_id
         self._adapter: TransformersPeftSingleImageAdapter | None = None
         self._packed_adapter: TransformersPeftPackedInputAdapter | None = None
         self._converter: PackedInputConverter | None = None
@@ -1356,7 +1425,13 @@ class DeferredTransformersPeftSingleImageAdapter:
 
     @property
     def capabilities(self) -> dict[str, bool]:
-        return {"text_generation": True, "multimodal_input": True, "json_mode": True}
+        return {
+            "text_generation": True,
+            "multimodal_input": (
+                self._loader_profile_id == TRANSFORMERS_PEFT_SINGLE_IMAGE_V1.profile_id
+            ),
+            "json_mode": True,
+        }
 
     @property
     def execution_profile_adapter_id(self) -> str:
@@ -1374,6 +1449,8 @@ class DeferredTransformersPeftSingleImageAdapter:
         return self._model_id if model_id == self._model_id else model_id
 
     def bind_sealed_image(self, *, content: bytes, media_type: str) -> None:
+        if not self.capabilities["multimodal_input"]:
+            raise ModelExecutionError("sealed image input is unavailable")
         self._resolved_adapter().bind_sealed_image(
             content=content, media_type=media_type
         )
@@ -1523,7 +1600,9 @@ class DeferredTransformersPeftSingleImageAdapter:
         except ModelExecutionError:
             raise
         except Exception as error:  # noqa: BLE001 - converter errors vary.
-            raise ModelExecutionError("sealed converter input is unavailable") from error
+            raise ModelExecutionError(
+                "sealed converter input is unavailable"
+            ) from error
 
     def bind_worker_converter_payload(
         self, *, package_root: Path, converter: DeclaredInputConverter, content: bytes
@@ -1571,6 +1650,8 @@ class DeferredTransformersPeftSingleImageAdapter:
                 return self._resolved_packed_adapter().create_response(request)
             finally:
                 self.clear_sealed_payload()
+        if not self.capabilities["multimodal_input"]:
+            raise ModelExecutionError("sealed converter input is unavailable")
         return self._resolved_adapter().create_response(request)
 
     def _create_worker_invocation_factory(
@@ -1924,6 +2005,8 @@ class DeferredTransformersPeftSingleImageAdapter:
             raise ModelExecutionError("model generation budget is invalid") from error
 
     def _resolved_adapter(self) -> TransformersPeftSingleImageAdapter:
+        if not self.capabilities["multimodal_input"]:
+            raise ModelExecutionError("prepared artifact set is incompatible")
         if self._adapter is None:
             self._adapter = TransformersPeftSingleImageAdapter(
                 self._resolve_prepared_set()

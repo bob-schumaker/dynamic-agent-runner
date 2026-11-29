@@ -118,7 +118,17 @@ from dynamic_agent_runner.local_models import (
     llama_cpp_configuration_fingerprint,
     profile_llama_cpp_model_memory_fit,
 )
+from dynamic_agent_runner.local_model_content_store import (
+    LocalModelContentStore,
+    host_model_content_store,
+)
+from dynamic_agent_runner.workflow_host.model_composition import (
+    ModelCompositionRequest,
+    ModelSourceReference,
+    write_model_composition_lock,
+)
 from dynamic_agent_runner.mlx_models import (
+    MLXExternalAdapterMetadata,
     MLXLocalModelConfig,
     MLXToolCallCandidate,
     MLXToolCapableBackend,
@@ -128,6 +138,8 @@ from dynamic_agent_runner.mlx_models import (
     create_mlx_local_async_adapter,
     create_mlx_external_adapter,
     create_mlx_async_external_adapter,
+    describe_mlx_external_adapter,
+    probe_mlx_external_adapter,
 )
 from dynamic_agent_runner.mlx_local_embedding import (
     AsyncMLXLocalEmbeddingAdapter,
@@ -378,6 +390,8 @@ __all__ = [
     "LlamaCppLocalEmbeddingAdapter",
     "LlamaCppLocalEmbeddingConfig",
     "LocalModelAssetReference",
+    "LocalModelContentStore",
+    "host_model_content_store",
     "LocalModelAvailability",
     "LocalModelAvailabilitySource",
     "LocalModelAvailabilityStatus",
@@ -386,6 +400,7 @@ __all__ = [
     "LocalModelRemoteMetadata",
     "LocalModelError",
     "LocalOpenAIEndpointConfig",
+    "MLXExternalAdapterMetadata",
     "MLXLocalModelConfig",
     "AsyncMLXLocalEmbeddingAdapter",
     "MLXPreparedEmbeddingArtifacts",
@@ -402,6 +417,8 @@ __all__ = [
     "AppleFoundationModelConfig",
     "MCPToolBinding",
     "ModelExecutionError",
+    "ModelCompositionRequest",
+    "ModelSourceReference",
     "ModelResponse",
     "ModelToolCall",
     "ModelHookContext",
@@ -438,6 +455,8 @@ __all__ = [
     "create_llama_cpp_external_adapter",
     "create_mlx_external_adapter",
     "create_mlx_async_external_adapter",
+    "describe_mlx_external_adapter",
+    "probe_mlx_external_adapter",
     "OpenAIProviderConfig",
     "ToolRegistryError",
     "ToolHookContext",
@@ -558,6 +577,7 @@ __all__ = [
     "WorkflowLifecycleHooks",
     "WorkflowValidationError",
     "load_agent_workflow",
+    "write_model_composition_lock",
     "load_agent_package_workflow",
     "run_agent_workflow",
     "run_agent_workflow_async",

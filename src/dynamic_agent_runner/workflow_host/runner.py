@@ -19,6 +19,9 @@ from dynamic_agent_runner import (
     run_agent_workflow,
 )
 from dynamic_agent_runner.guardrails import InMemoryGuardrailRegistry
+from dynamic_agent_runner.local_model_preparation import (
+    LocalModelPreparationUnavailable,
+)
 from dynamic_agent_runner.openai_client import (
     AsyncOpenAIClientAdapter,
     OpenAIClientAdapter,
@@ -70,6 +73,7 @@ from dynamic_agent_runner.workflow_host.mcp_surfaces import (
 from dynamic_agent_runner.workflow_host.mcp_tools import (
     MCPToolCallCounter,
     MCPToolBindingError,
+    SemanticMCPToolBinding,
     create_read_only_mcp_tool_bindings,
 )
 from dynamic_agent_runner.workflow_host.local_tools import (
@@ -340,6 +344,8 @@ class WorkflowRunner:
         mcp_bindings: MCPWorkflowCapabilityBindingControlPlane | None = None,
         mcp_client: AuthorizedMCPToolClient | None = None,
         mcp_surfaces: MCPSurfaceSnapshotControlPlane | None = None,
+        semantic_mcp_bindings: tuple[SemanticMCPToolBinding, ...] = (),
+        mcp_max_response_bytes: int = 1_048_576,
         action_ledger: WorkflowActionLedger | None = None,
         approval_store: WorkflowApprovalStore | None = None,
         local_tool_executor: LocalToolExecutor | None = None,
@@ -366,6 +372,13 @@ class WorkflowRunner:
         self._mcp_bindings = mcp_bindings
         self._mcp_client = mcp_client
         self._mcp_surfaces = mcp_surfaces
+        self._semantic_mcp_bindings = tuple(semantic_mcp_bindings)
+        semantic_ids = {
+            binding.workflow_tool_id for binding in self._semantic_mcp_bindings
+        }
+        if len(semantic_ids) != len(self._semantic_mcp_bindings):
+            raise MCPToolBindingError("duplicate semantic MCP workflow tool ID")
+        self._mcp_max_response_bytes = mcp_max_response_bytes
         self._action_ledger = action_ledger
         self._approval_store = approval_store
         self._local_tool_executor = local_tool_executor
@@ -497,6 +510,16 @@ class WorkflowRunner:
             if isinstance(error, RunDarWorkflowError):
                 raise
             raise RunDarWorkflowError("registered workflow run failed") from error
+        except LocalModelPreparationUnavailable as error:
+            self._traces.append(
+                RedactedRunTrace(run_id, request.workflow_id, "failed", 0)
+            )
+            reason = (
+                "material_unavailable"
+                if str(error) == "material_unavailable"
+                else "registered model material is unavailable"
+            )
+            raise RunDarWorkflowError(reason) from error
         except Exception as error:
             self._traces.append(
                 RedactedRunTrace(run_id, request.workflow_id, "failed", 0)
@@ -1315,8 +1338,39 @@ class WorkflowRunner:
             counter = MCPToolCallCounter(policy.task_invocation.max_total_tool_calls)
             approval_grants = WorkflowRunApprovalGrants()
             bindings = []
+            tool_ids = {tool.tool_id for tool in policy.declared_tools}
+            selected_semantic = tuple(
+                semantic
+                for semantic in self._semantic_mcp_bindings
+                if semantic.workflow_tool_id in tool_ids
+            )
+            selected_semantic_ids = {
+                item.workflow_tool_id for item in selected_semantic
+            }
+            if any(
+                tool.tool_id in selected_semantic_ids and tool.side_effect != "read"
+                for tool in policy.declared_tools
+            ):
+                raise MCPToolBindingError(
+                    "semantic MCP binding does not match a read-only tool"
+                )
             if read_tools:
-                if (
+                if selected_semantic:
+                    bindings.extend(
+                        create_read_only_mcp_tool_bindings(
+                            policy=policy,
+                            binding_id=registration.mcp_binding_id,
+                            binding_control=self._mcp_bindings,
+                            client=self._mcp_client,
+                            surfaces=self._mcp_surfaces,
+                            tools=read_tools,
+                            counter=counter,
+                            semantic_bindings=self._semantic_mcp_bindings,
+                            now=now,
+                            max_response_bytes=self._mcp_max_response_bytes,
+                        )
+                    )
+                elif (
                     self._configured_profile.adapter_id
                     == FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID
                 ):

@@ -93,8 +93,11 @@ execution descriptor interpreted by a DAR-supported generic execution ABI. A
 later embedding runner uses v2 and the same required `bindings.runner` mapping;
 its distinct execution operation remains governed by the exact
 `embedding.execute.v1` requirement under `workflow-embedding-index-artifacts`.
-Neither version standardizes a model registry, transform graph language, or
-unrestricted execution environment.
+Version 3 retains the v1 loader-profile execution identity and adds
+host-bound content-store sources for explicit local paths. It preserves v1/v2
+bytes and behavior; Hub-only requests may continue to use v1, while locks that
+include local sources use v3. No version standardizes a model registry,
+transform graph language, or unrestricted execution environment.
 
 The proposed locked-inference callback requires a canonical material set:
 ordered named roles each hold one existing immutable lock, and a declared
@@ -380,6 +383,39 @@ produce only the private, validated llama.cpp chat-message representation for
 the one request; it cannot select material or pass arbitrary llama.cpp
 constructor arguments. The text profile does not require a converter when the
 workflow has no sealed payload.
+
+## ModelDependencyLock v3 and host-bound local sources
+
+Version 3 retains the v1 loader-profile execution identity and canonical lock
+rules, and adds dar_content_store as a source type. It represents material resolved
+from caller-supplied local paths during workflow construction. DAR copies the
+closed source files into a host-owned content-addressed store; the lock records
+only an opaque store instance ID, each file's normalized relative name, group,
+role, and SHA-256. It never records the source path or model bytes. Execution
+requires the same store instance and retrieves each object by SHA-256. A
+missing or foreign store yields material_unavailable; local sources never
+fall through to network fetch, filesystem scanning, or replacement material.
+The store instance ID makes local-source packages host-bound even if another
+host happens to contain content with the same digest. Existing v1 and v2 lock
+bytes and admission behavior remain unchanged.
+
+Version 3 otherwise has the same top-level fields as v1, including
+loader_profile_contract. Sources are a strict union. Hugging Face sources
+retain the exact v1 fields. A local source has exactly role, group, source_type,
+store_id, filename, and sha256, with source_type equal to dar_content_store.
+Filename is a normalized relative POSIX path and cannot contain dot or dot-dot
+components, a leading slash, or a backslash. Store ID is an opaque stable ID
+created by the host store. The digest is verified when the constructor places a
+file in the store and when the host materializes it for execution.
+
+The pattern resolver consumes the trusted construction request, not a
+request-file embedded in the package. It converts Hub references into
+immutable per-file lock sources and local paths into content-store sources.
+It emits v1 for Hub-only material and v3 when local material is present.
+The resolver supplies the runner and loader profile internally from the
+selected pattern; callers cannot choose runner IDs, loader-profile IDs,
+digests, cache paths, or per-file roles. At execution, the existing exact
+runner and loader-profile checks remain in force.
 
 The material lock must not contain a local path, cache root, endpoint,
 credential, `n_ctx`, `n_batch`, `n_gpu_layers`, thread count, GPU/Metal/CUDA

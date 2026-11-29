@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from datetime import UTC, datetime, timedelta
 
@@ -26,6 +27,9 @@ from dynamic_agent_runner.workflow_host.mcp_surfaces import (  # noqa: E402
     MCPSurfaceSnapshotControlPlane,
 )
 from dynamic_agent_runner.workflow_host.mcp_tools import (
+    MCPToolCallCounter,
+    MCPToolBindingError,
+    SemanticMCPToolBinding,
     create_read_only_mcp_tool_bindings,
 )  # noqa: E402
 from dynamic_agent_runner.workflow_host.fastmail_triage import (  # noqa: E402
@@ -244,6 +248,294 @@ def test_host_binding_dispatches_only_the_current_reviewed_read_only_tool(
     assert result.output == {
         "content": [{"type": "text", "text": "three unread messages"}]
     }
+    assert client.calls == [("list_unread", {"folder": "inbox"})]
+
+
+def _semantic_binding(
+    *,
+    remote_tool_name: str = "list_unread",
+    build_remote_arguments=lambda _arguments, _now: {"folder": "inbox"},
+    project_result=lambda _result: {"items": [{"message_reference": "opaque-1"}]},
+) -> SemanticMCPToolBinding:
+    return SemanticMCPToolBinding(
+        workflow_tool_id="mail_lookup",
+        remote_tool_name=remote_tool_name,
+        model_input_schema={
+            "type": "object",
+            "properties": {},
+            "additionalProperties": False,
+        },
+        model_output_schema={
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {"message_reference": {"type": "string"}},
+                        "required": ["message_reference"],
+                        "additionalProperties": False,
+                    },
+                }
+            },
+            "required": ["items"],
+            "additionalProperties": False,
+        },
+        build_remote_arguments=build_remote_arguments,
+        project_result=project_result,
+    )
+
+
+def test_semantic_binding_builds_fixed_arguments_and_projects_result(
+    tmp_path: Path,
+) -> None:
+    surfaces, binding_control, binding, client = _setup(tmp_path)
+    semantic = _semantic_binding(
+        project_result=lambda result: {
+            "items": [
+                {
+                    "message_reference": result["content"][0]["text"],
+                }
+            ]
+        }
+    )
+    tools = create_read_only_mcp_tool_bindings(
+        policy=_policy(),
+        binding_id=binding.binding_id,
+        binding_control=binding_control,
+        client=client,
+        surfaces=surfaces,
+        semantic_bindings=(semantic,),
+        now=datetime(2026, 9, 5, tzinfo=UTC),
+    )
+
+    result = create_host_tool_registry(tools).invoke_tool("mail_lookup", {})
+
+    assert result.success is True
+    assert result.output == {"items": [{"message_reference": "three unread messages"}]}
+    assert client.calls == [("list_unread", {"folder": "inbox"})]
+
+
+def test_semantic_binding_rejects_duplicate_and_mismatched_registrations(
+    tmp_path: Path,
+) -> None:
+    surfaces, binding_control, binding, client = _setup(tmp_path)
+    semantic = _semantic_binding()
+
+    with pytest.raises(MCPToolBindingError, match="duplicate"):
+        create_read_only_mcp_tool_bindings(
+            policy=_policy(),
+            binding_id=binding.binding_id,
+            binding_control=binding_control,
+            client=client,
+            surfaces=surfaces,
+            semantic_bindings=(semantic, semantic),
+        )
+
+    with pytest.raises(MCPToolBindingError, match="does not match"):
+        create_read_only_mcp_tool_bindings(
+            policy=_policy(),
+            binding_id=binding.binding_id,
+            binding_control=binding_control,
+            client=client,
+            surfaces=surfaces,
+            semantic_bindings=(_semantic_binding(remote_tool_name="send_email"),),
+        )
+
+
+def test_semantic_binding_fails_before_dispatch_for_invalid_builder_output(
+    tmp_path: Path,
+) -> None:
+    surfaces, binding_control, binding, client = _setup(tmp_path)
+    tools = create_read_only_mcp_tool_bindings(
+        policy=_policy(),
+        binding_id=binding.binding_id,
+        binding_control=binding_control,
+        client=client,
+        surfaces=surfaces,
+        semantic_bindings=(
+            _semantic_binding(
+                build_remote_arguments=lambda _arguments, _now: {"folder": 7}
+            ),
+        ),
+        now=datetime(2026, 9, 5, tzinfo=UTC),
+    )
+
+    result = create_host_tool_registry(tools).invoke_tool("mail_lookup", {})
+
+    assert result.success is False
+    assert client.calls == []
+
+
+def test_semantic_binding_does_not_return_invalid_projection_or_callback_errors(
+    tmp_path: Path,
+) -> None:
+    surfaces, binding_control, binding, client = _setup(tmp_path)
+    tools = create_read_only_mcp_tool_bindings(
+        policy=_policy(),
+        binding_id=binding.binding_id,
+        binding_control=binding_control,
+        client=client,
+        surfaces=surfaces,
+        semantic_bindings=(
+            _semantic_binding(project_result=lambda _result: {"secret": "raw"}),
+        ),
+        now=datetime(2026, 9, 5, tzinfo=UTC),
+    )
+
+    result = create_host_tool_registry(tools).invoke_tool("mail_lookup", {})
+
+    assert result.success is False
+    assert "secret" not in repr(result.output)
+    assert client.calls == [("list_unread", {"folder": "inbox"})]
+
+
+def test_semantic_binding_enforces_byte_limit_and_shared_call_ceiling(
+    tmp_path: Path,
+) -> None:
+    surfaces, binding_control, binding, client = _setup(tmp_path)
+    counter = MCPToolCallCounter(1)
+    semantic = _semantic_binding(
+        project_result=lambda _result: {"items": [{"message_reference": "x" * 100}]}
+    )
+    bindings = create_read_only_mcp_tool_bindings(
+        policy=_policy(),
+        binding_id=binding.binding_id,
+        binding_control=binding_control,
+        client=client,
+        surfaces=surfaces,
+        semantic_bindings=(semantic,),
+        counter=counter,
+        max_response_bytes=64,
+    )
+    registry = create_host_tool_registry(bindings)
+
+    oversized = registry.invoke_tool("mail_lookup", {})
+    exhausted = registry.invoke_tool("mail_lookup", {})
+
+    assert oversized.success is False
+    assert exhausted.success is False
+    assert len(client.calls) == 1
+
+
+def test_semantic_binding_rejects_deep_input_before_callback_or_dispatch(
+    tmp_path: Path,
+) -> None:
+    surfaces, binding_control, binding, client = _setup(tmp_path)
+    callback_calls: list[object] = []
+    semantic = SemanticMCPToolBinding(
+        workflow_tool_id="mail_lookup",
+        remote_tool_name="list_unread",
+        model_input_schema={"type": "object"},
+        model_output_schema={"type": "object"},
+        build_remote_arguments=lambda arguments, _now: (
+            callback_calls.append(arguments) or {"folder": "inbox"}
+        ),
+        project_result=lambda result: result,
+    )
+    bindings = create_read_only_mcp_tool_bindings(
+        policy=_policy(),
+        binding_id=binding.binding_id,
+        binding_control=binding_control,
+        client=client,
+        surfaces=surfaces,
+        semantic_bindings=(semantic,),
+    )
+    arguments: dict[str, object] = {}
+    nested = arguments
+    for index in range(34):
+        child: dict[str, object] = {}
+        nested[f"level-{index}"] = child
+        nested = child
+
+    result = create_host_tool_registry(bindings).invoke_tool("mail_lookup", arguments)
+
+    assert result.success is False
+    assert callback_calls == []
+    assert client.calls == []
+
+
+def test_semantic_binding_rejects_excess_json_nodes_before_callback_or_dispatch(
+    tmp_path: Path,
+) -> None:
+    surfaces, binding_control, binding, client = _setup(tmp_path)
+    callback_calls: list[object] = []
+    semantic = SemanticMCPToolBinding(
+        workflow_tool_id="mail_lookup",
+        remote_tool_name="list_unread",
+        model_input_schema={"type": "object"},
+        model_output_schema={"type": "object"},
+        build_remote_arguments=lambda arguments, _now: (
+            callback_calls.append(arguments) or {"folder": "inbox"}
+        ),
+        project_result=lambda result: result,
+    )
+    bindings = create_read_only_mcp_tool_bindings(
+        policy=_policy(),
+        binding_id=binding.binding_id,
+        binding_control=binding_control,
+        client=client,
+        surfaces=surfaces,
+        semantic_bindings=(semantic,),
+    )
+
+    result = create_host_tool_registry(bindings).invoke_tool(
+        "mail_lookup", {"values": [None] * 100_001}
+    )
+
+    assert result.success is False
+    assert callback_calls == []
+    assert client.calls == []
+
+
+def test_semantic_binding_redacts_callback_exception_text(tmp_path: Path) -> None:
+    surfaces, binding_control, binding, client = _setup(tmp_path)
+
+    def failing_projector(_result: Mapping[str, object]) -> Mapping[str, object]:
+        raise RuntimeError("secret mailbox text")
+
+    bindings = create_read_only_mcp_tool_bindings(
+        policy=_policy(),
+        binding_id=binding.binding_id,
+        binding_control=binding_control,
+        client=client,
+        surfaces=surfaces,
+        semantic_bindings=(_semantic_binding(project_result=failing_projector),),
+    )
+
+    result = create_host_tool_registry(bindings).invoke_tool("mail_lookup", {})
+
+    assert result.success is False
+    assert "secret mailbox text" not in repr(result.output)
+    assert client.calls == [("list_unread", {"folder": "inbox"})]
+
+
+def test_unmatched_semantic_registration_keeps_generic_pass_through(
+    tmp_path: Path,
+) -> None:
+    surfaces, binding_control, binding, client = _setup(tmp_path)
+    dormant = SemanticMCPToolBinding(
+        workflow_tool_id="unrelated_tool",
+        remote_tool_name="different_remote",
+        model_input_schema={"type": "object"},
+        model_output_schema={"type": "object"},
+        build_remote_arguments=lambda arguments, _now: dict(arguments),
+        project_result=lambda result: dict(result),
+    )
+    tools = create_read_only_mcp_tool_bindings(
+        policy=_policy(),
+        binding_id=binding.binding_id,
+        binding_control=binding_control,
+        client=client,
+        surfaces=surfaces,
+        semantic_bindings=(dormant,),
+    )
+
+    result = create_host_tool_registry(tools).invoke_tool(
+        "mail_lookup", {"folder": "inbox"}
+    )
+
+    assert result.success is True
     assert client.calls == [("list_unread", {"folder": "inbox"})]
 
 

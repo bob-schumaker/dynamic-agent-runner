@@ -281,3 +281,18 @@ gap, not authorization to restore a floorplan-named profile, recipe, or CLI.
     passed with 170 tests and `poetry run ruff check src tests scripts` passed.
     The later WMS3.3 gate reused this generic composition for exactly one
     separately authorized MPS completion.
+
+## M11 — Pattern-resolved construction sources
+
+Implementation is tracked by
+`specs/host-model-adapter-composition/tasks.md`; these rows keep the canonical
+lock and package-binding obligations visible in this feature's corpus.
+
+- [x] M11.1 [tests/implementation] Add strict model-material lock v3 sources
+  for host content-store objects while preserving v1/v2 canonical bytes.
+- [x] M11.2 [tests/implementation] Verify host-store identity and content
+  digests; local-source misses must not fall through to transport or scanning.
+- [ ] M11.3 [implementation] Bind a resolved pattern lock into the constructed
+  package before manifest digest and package identity are finalized.
+- [ ] M11.4 [implementation] Route selected source files through verified
+  path-backed preparation so model weights are not loaded into a byte mapping.

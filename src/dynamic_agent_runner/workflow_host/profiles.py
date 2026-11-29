@@ -169,19 +169,9 @@ class LocalModelProfileControlPlane:
         _nonempty(profile_requirement, "profile_requirement")
         runner_id = payload.get("runner_id", _runner_id_for_adapter(adapter_id))
         _nonempty(runner_id, "runner_id")
-        if adapter_id == "strict-local-adapter-v1":
-            _validate_loopback_base_url(base_url)
-        elif adapter_id in {
-            "apple-foundation-models-adapter-v1",
-            FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
-            PREPARED_TRANSFORMERS_ADAPTER_ID,
-        }:
-            if base_url is not None:
-                raise LocalModelProfileError("local model profile is invalid")
-        elif adapter_id == "hosted-openai-adapter-v1":
-            _validate_remote_base_url(base_url)
-        else:
-            raise LocalModelProfileError("local model profile is invalid")
+        _validate_loaded_profile_source(
+            adapter_id=adapter_id, base_url=base_url, runner_id=runner_id
+        )
         if not capabilities or any(
             not isinstance(item, str) or not item for item in capabilities
         ):
@@ -257,26 +247,66 @@ class LocalModelProfileControlPlane:
         binding: ModelExecutionBinding,
         profile_requirement: str,
     ) -> LocalModelProfile:
-        """Persist the closed generic Transformers+PEFT profile for one binding."""
+        """Persist one closed DAR-owned model-pattern profile."""
 
+        if not isinstance(binding, ModelExecutionBinding) or (
+            binding.runner_contract_id,
+            binding.runner_contract_version,
+        ) not in {
+            ("transformers-generate-v1", "1"),
+            ("llama-cpp-v1", "1"),
+        }:
+            raise LocalModelProfileError("prepared model binding is invalid")
         if (
-            not isinstance(binding, ModelExecutionBinding)
-            or binding.runner_contract_id != "transformers-generate-v1"
-            or binding.runner_contract_version != "1"
-            or binding.execution_abi_id != "transformers-peft-generation-v1"
-            or binding.execution_abi_version != "1"
-            or profile_requirement != "local-multimodal-model-v1"
+            binding.runner_contract_id == "llama-cpp-v1"
+            and binding.execution_abi_id is None
+            and binding.loader_profile_contract_id == "llama-cpp-single-gguf-v1"
+            and binding.loader_profile_contract_version == "1"
+            and profile_requirement == "local-general-model"
         ):
-            raise LocalModelProfileError("prepared transformers binding is invalid")
-        return self._issue(
-            model_id=binding.logical_model_id,
-            execution_model_id=binding.logical_model_id,
-            adapter_id=PREPARED_TRANSFORMERS_ADAPTER_ID,
-            base_url=None,
-            profile_requirement=profile_requirement,
-            capabilities={"text_generation", "multimodal_input"},
-            runner_id=PREPARED_TRANSFORMERS_RUNNER_ID,
-        )
+            return self._issue(
+                model_id=binding.logical_model_id,
+                execution_model_id=binding.logical_model_id,
+                adapter_id="dar-pattern:llama-cpp-single-gguf-v1",
+                base_url=None,
+                profile_requirement=profile_requirement,
+                capabilities={"text_generation"},
+                runner_id="llama-cpp-v1",
+            )
+        if (
+            binding.execution_abi_id == "transformers-peft-generation-v1"
+            and binding.execution_abi_version == "1"
+            and profile_requirement == "local-multimodal-model-v1"
+        ):
+            return self._issue(
+                model_id=binding.logical_model_id,
+                execution_model_id=binding.logical_model_id,
+                adapter_id=PREPARED_TRANSFORMERS_ADAPTER_ID,
+                base_url=None,
+                profile_requirement=profile_requirement,
+                capabilities={"text_generation", "multimodal_input"},
+                runner_id=PREPARED_TRANSFORMERS_RUNNER_ID,
+            )
+        if (
+            binding.execution_abi_id is None
+            and binding.loader_profile_contract_id
+            in {
+                "transformers-causal-lm-v1",
+                "transformers-causal-lm-peft-v1",
+            }
+            and binding.loader_profile_contract_version == "1"
+            and profile_requirement == "local-general-model"
+        ):
+            return self._issue(
+                model_id=binding.logical_model_id,
+                execution_model_id=binding.logical_model_id,
+                adapter_id=f"dar-pattern:{binding.loader_profile_contract_id}",
+                base_url=None,
+                profile_requirement=profile_requirement,
+                capabilities={"text_generation"},
+                runner_id="transformers-generate-v1",
+            )
+        raise LocalModelProfileError("prepared transformers binding is invalid")
 
     def _issue(
         self,
@@ -497,10 +527,45 @@ def _validate_profile_contract(
         }:
             raise LocalModelProfileError("local model profile is invalid")
         return
+    if adapter_id in {
+        "dar-pattern:transformers-causal-lm-v1",
+        "dar-pattern:transformers-causal-lm-peft-v1",
+        "dar-pattern:llama-cpp-single-gguf-v1",
+    }:
+        if profile_requirement != "local-general-model":
+            raise LocalModelProfileError("local model profile is invalid")
+        return
     if (
         adapter_id != "hosted-openai-adapter-v1"
         or profile_requirement != "general-language-model-v1"
     ):
+        raise LocalModelProfileError("local model profile is invalid")
+
+
+def _validate_loaded_profile_source(
+    *, adapter_id: str, base_url: str | None, runner_id: str
+) -> None:
+    if adapter_id == "strict-local-adapter-v1":
+        _validate_loopback_base_url(base_url)
+    elif adapter_id in {
+        "apple-foundation-models-adapter-v1",
+        FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
+        PREPARED_TRANSFORMERS_ADAPTER_ID,
+    }:
+        if base_url is not None:
+            raise LocalModelProfileError("local model profile is invalid")
+    elif adapter_id in {
+        "dar-pattern:transformers-causal-lm-v1",
+        "dar-pattern:transformers-causal-lm-peft-v1",
+    }:
+        if base_url is not None or runner_id != "transformers-generate-v1":
+            raise LocalModelProfileError("local model profile is invalid")
+    elif adapter_id == "dar-pattern:llama-cpp-single-gguf-v1":
+        if base_url is not None or runner_id != "llama-cpp-v1":
+            raise LocalModelProfileError("local model profile is invalid")
+    elif adapter_id == "hosted-openai-adapter-v1":
+        _validate_remote_base_url(base_url)
+    else:
         raise LocalModelProfileError("local model profile is invalid")
 
 
@@ -512,6 +577,9 @@ def _runner_id_for_adapter(adapter_id: object) -> str:
         "apple-foundation-models-adapter-v1": "apple-foundation-models-v1",
         FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID: "llama-cpp-v1",
         PREPARED_TRANSFORMERS_ADAPTER_ID: PREPARED_TRANSFORMERS_RUNNER_ID,
+        "dar-pattern:transformers-causal-lm-v1": "transformers-generate-v1",
+        "dar-pattern:transformers-causal-lm-peft-v1": "transformers-generate-v1",
+        "dar-pattern:llama-cpp-single-gguf-v1": "llama-cpp-v1",
         "hosted-openai-adapter-v1": "hosted-openai-v1",
     }.get(adapter_id, "")
 

@@ -14,6 +14,8 @@ from dynamic_agent_runner import (
     create_llama_cpp_external_adapter,
     create_mlx_async_external_adapter,
     create_mlx_external_adapter,
+    describe_mlx_external_adapter,
+    probe_mlx_external_adapter,
 )
 from dynamic_agent_runner.external_adapter import (
     ExternalAdapterCancelledError,
@@ -384,6 +386,102 @@ def test_mlx_external_adapters_match_sync_and_async_modes(tmp_path: Path) -> Non
         ).content
         == "mlx"
     )
+
+
+def test_mlx_external_metadata_is_public_and_does_not_expose_internal_objects(
+    tmp_path: Path,
+) -> None:
+    model_path = tmp_path / "mlx"
+    model_path.mkdir()
+    for filename in ("config.json", "tokenizer.model", "weights.npz"):
+        (model_path / filename).write_bytes(b"fake")
+    native = MLXLocalModelAdapter(
+        MLXLocalModelConfig(
+            model_aliases=("mlx-test",),
+            model_path=model_path,
+            expected_model_id="owner/model@revision",
+        ),
+        backend=FakeMLXBackend(),
+        platform_system=lambda: "Darwin",
+    )
+
+    metadata = describe_mlx_external_adapter(native)
+
+    assert metadata.model_alias == "mlx-test"
+    assert metadata.canonical_model_id.startswith("mlx/")
+    assert metadata.model_format == "mlx"
+    assert metadata.capabilities == frozenset({"text_generation"})
+    assert metadata.response_formats == frozenset({"text"})
+    assert metadata.tool_calling_compatible is False
+    assert not hasattr(metadata, "model_path")
+    with pytest.raises((AttributeError, TypeError)):
+        metadata.model_alias = "changed"
+
+
+def test_mlx_external_metadata_resolves_auto_format_without_loading_material(
+    tmp_path: Path,
+) -> None:
+    native = MLXLocalModelAdapter(
+        MLXLocalModelConfig(
+            model_aliases=("mlx-test",),
+            model_path=tmp_path / "model.gguf",
+            model_format="auto",
+        ),
+        platform_system=lambda: "Darwin",
+    )
+
+    assert describe_mlx_external_adapter(native).model_format == "gguf"
+    assert native._backend is None
+
+
+def test_mlx_external_health_probe_is_read_only_and_reports_bounded_reasons(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model_path = tmp_path / "mlx"
+    model_path.mkdir()
+    for filename in ("config.json", "tokenizer.model", "weights.npz"):
+        (model_path / filename).write_bytes(b"fake")
+    backend = FakeMLXBackend()
+    native = MLXLocalModelAdapter(
+        MLXLocalModelConfig(model_aliases=("mlx-test",), model_path=model_path),
+        backend=backend,
+        platform_system=lambda: "Darwin",
+    )
+
+    assert probe_mlx_external_adapter(native) == ExternalModelAdapterHealth("ready")
+    assert native._backend is backend
+
+    unsupported_platform = MLXLocalModelAdapter(
+        native._config,
+        backend=backend,
+        platform_system=lambda: "Linux",
+    )
+    assert probe_mlx_external_adapter(unsupported_platform) == (
+        ExternalModelAdapterHealth("unavailable", "platform_unsupported")
+    )
+
+    missing_material = MLXLocalModelAdapter(
+        MLXLocalModelConfig(
+            model_aliases=("mlx-test",), model_path=tmp_path / "missing"
+        ),
+        backend=backend,
+        platform_system=lambda: "Darwin",
+    )
+    assert probe_mlx_external_adapter(missing_material) == (
+        ExternalModelAdapterHealth("unavailable", "material_unavailable")
+    )
+
+    missing_runtime = MLXLocalModelAdapter(
+        MLXLocalModelConfig(model_aliases=("mlx-test",), model_path=model_path),
+        platform_system=lambda: "Darwin",
+    )
+    import dynamic_agent_runner.mlx_models as mlx_models
+
+    monkeypatch.setattr(mlx_models.importlib.util, "find_spec", lambda _name: None)
+    assert probe_mlx_external_adapter(missing_runtime) == (
+        ExternalModelAdapterHealth("unavailable", "runtime_unavailable")
+    )
+    assert missing_runtime._backend is None
 
 
 def test_mlx_text_only_binding_denies_tools_and_structured_output(

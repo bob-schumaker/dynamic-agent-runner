@@ -49,6 +49,28 @@ def _lock():
     )
 
 
+def _v3_lock():
+    return parse_model_dependency_lock(
+        {
+            "format_version": 3,
+            "logical_model_id": "host-bound-example",
+            "runner_contract": {"id": "llama-cpp-v1", "version": "1"},
+            "loader_profile_contract": {"id": "llama-cpp-text-v1", "version": "1"},
+            "sources": [
+                {
+                    "role": "base_model",
+                    "group": "base",
+                    "source_type": "dar_content_store",
+                    "store_id": "e" * 32,
+                    "filename": "model.gguf",
+                    "sha256": "b" * 64,
+                }
+            ],
+            "preparation": [],
+        }
+    )
+
+
 def _requirements(*, converter: bool = False):
     entries = [CapabilityRequirement("model.execution.test.v1", "1", "c" * 64, ())]
     bindings = {"runner": "model.execution.test.v1"}
@@ -146,6 +168,77 @@ def test_binding_derives_exact_lock_and_capability_identity() -> None:
     assert binding.runner_contract_id == "llama-cpp-v1"
     assert binding.loader_profile_contract_id == "llama-cpp-text-v1"
     assert len(binding.digest) == 64
+
+
+def test_v3_host_bound_lock_keeps_exact_runner_profile_binding() -> None:
+    lock = _v3_lock()
+
+    binding = derive_model_execution_binding(lock=lock, requirements=_requirements())
+
+    assert binding.material_lock_digest == lock.digest
+    assert binding.runner_contract_id == "llama-cpp-v1"
+    assert binding.loader_profile_contract_id == "llama-cpp-text-v1"
+    assert binding.execution_abi_id is None
+
+
+def test_transformers_patterns_resolve_without_model_or_repository_allowlists() -> None:
+    from dynamic_agent_runner.workflow_host.host import (
+        _dar_owned_transformers_generation_bindings,
+    )
+    from dynamic_agent_runner.workflow_host.transformers_peft_model import (
+        TRANSFORMERS_GENERATE_MODEL_EXECUTION_CONTRACT,
+    )
+
+    _capabilities, _validators, runners = _dar_owned_transformers_generation_bindings()
+    requirements = CapabilityRequirements(
+        (
+            CapabilityRequirement(
+                TRANSFORMERS_GENERATE_MODEL_EXECUTION_CONTRACT.capability_id,
+                TRANSFORMERS_GENERATE_MODEL_EXECUTION_CONTRACT.contract_version,
+                TRANSFORMERS_GENERATE_MODEL_EXECUTION_CONTRACT.contract_digest,
+                (),
+            ),
+        ),
+        {"runner": TRANSFORMERS_GENERATE_MODEL_EXECUTION_CONTRACT.capability_id},
+    )
+
+    for index, pattern in enumerate(
+        (
+            "transformers-causal-lm-v1",
+            "transformers-causal-lm-peft-v1",
+            "transformers-peft-single-image-v1",
+        )
+    ):
+        lock = parse_model_dependency_lock(
+            {
+                "format_version": 1,
+                "logical_model_id": f"model-{index}",
+                "runner_contract": {"id": "transformers-generate-v1", "version": "1"},
+                "loader_profile_contract": {"id": pattern, "version": "1"},
+                "sources": [
+                    {
+                        "role": "model",
+                        "group": "model",
+                        "source_type": "huggingface_file",
+                        "repository": f"org/model-{index}",
+                        "revision": str(index) * 40,
+                        "filename": "weights.safetensors",
+                        "sha256": "a" * 64,
+                    }
+                ],
+                "preparation": [],
+            }
+        )
+        binding = derive_model_execution_binding(
+            lock=lock,
+            requirements=requirements,
+            descriptor_validators=_validators,
+        )
+
+        assert (
+            runners.resolve(binding).provider_id
+            == "dar-transformers-generate-runner-v1"
+        )
 
 
 def test_binding_rejects_missing_converter_capability_and_registry_has_no_fallback() -> (

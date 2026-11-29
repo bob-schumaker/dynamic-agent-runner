@@ -587,7 +587,7 @@ def _load_execution_descriptor(
         if path.exists():
             raise PolicyCompilationError("execution descriptor is invalid")
         return None
-    if lock.format_version == 1:
+    if lock.execution_descriptor is None and lock.loader_profile_contract is not None:
         if path.exists():
             raise PolicyCompilationError("execution descriptor is invalid")
         return None
