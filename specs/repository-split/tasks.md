@@ -308,14 +308,17 @@ is complete, with final packaging afterward.
 
 ### M3 — Extract task workflows
 
-- [ ] T010 [tests, RED] Add examples-repo offline acceptance tests for floorplan
+- [x] T010 [tests, RED] Add examples-repo offline acceptance tests for floorplan
   and Fastmail before moving workflow implementations.
   - [x] T010a — floorplan tests now target the examples package; expected RED
     was observed before the probe moved. The full examples suite passes against
     compatible installed local wheels (latest: 52 passed, 1 skipped); the
     index-dependent Poetry environment remains a separate T005b-index gate.
-  - [ ] T010b — implement the required DAR workflow-host contracts and
-    Fastmail acceptance tests with local wheels.
+  - [x] T010b — implement the required DAR workflow-host contracts and
+    Fastmail acceptance tests with local wheels. The examples-owned floorplan
+    and Fastmail offline acceptance set passed (37 tests); the authorized v5
+    installed-host runtime acceptance is recorded in
+    `specs/fastmail-inbox-triage/validation.md`.
     - [x] T010b1 [DAR contract] Implement host semantic MCP bindings from
       `specs/host-semantic-mcp-bindings/spec.md`, `plan.md`, and `tasks.md`.
       The user approved the host registration shape, callback schemas, and
