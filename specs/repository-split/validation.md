@@ -975,3 +975,21 @@ The required host-provided `dar-package` command and host-issued material-set
 ID are not available in this environment, and the exact Qwen GGUF is not cached. No
 internal authoring API, alternate model, or live Hub/model/Fastmail/MCP call
 was used to bypass that gate.
+
+### 2026-11-30 generic successor progress
+
+The prior “not cached” status above was superseded: the exact pinned Qwen GGUF
+is present in the configured Hugging Face cache and its SHA-256 matches the
+approved source. DAR's host authoring commands finalized the generic v6
+Fastmail successor with the path-free model lock, executable report
+normalizer, and generic `llama-cpp-single-gguf-v1` capability requirement.
+Examples commit `59c6637` includes the six-file package; the focused Fastmail
+package checks pass (3), and the examples offline floorplan/Fastmail/package
+acceptance set passes (15). The installed DAR 0.1.21 wheel also passes
+`test_host_runs_generic_gguf_pattern_from_its_bound_content_store` (1).
+
+The earlier v5 package host-runtime acceptance remains recorded under
+T010b4. The v6 generic successor has not yet passed host-runtime acceptance,
+so T3.3's Fastmail identity-dispatch removal remains open. No mailbox run was
+performed for v6 in this slice. The examples commit is `59c6637`; the group
+workspace pointer update is `ad39819`.

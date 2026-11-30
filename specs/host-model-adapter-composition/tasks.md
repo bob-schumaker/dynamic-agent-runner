@@ -1,8 +1,9 @@
 # Host Model Adapter Composition Tasks
 
-Status: Core composition implemented and validated through T4. Fastmail
-accepted-package runtime acceptance and legacy identity-branch removal remain
-open under T3.3/T010b3/T012c.
+Status: Core composition implemented and validated through T4. A generic
+Fastmail successor is finalized and passes package integrity checks. Its
+host-runtime acceptance and legacy identity-branch removal remain open under
+T3.3; the prior v5 host-runtime acceptance is recorded under T010b4.
 
 Implementation is test-first. Add focused fake-only tests, observe RED, then
 implement and rerun them before continuing to the next task.
@@ -70,14 +71,13 @@ implement and rerun them before continuing to the next task.
   matching/foreign-store package invocation pass source-tree integration tests
   with a fake llama.cpp backend. The same generic GGUF workflow package now
   passes `test_host_runs_generic_gguf_pattern_from_its_bound_content_store`
-  against the installed DAR 0.1.21 validation wheel. Fastmail installed-wheel
-  acceptance and branch removal remain open. The generic installed-wheel
-  precondition is satisfied. The current Fastmail offline test suite passes
-  from installed local wheels, but the accepted v4 descriptor requires DAR
-  0.2.1 while published examples metadata still excludes 0.2.x. Retain the
-  legacy branch until a distinct, DAR-authoring-finalized Fastmail package
-  revision passes compatible-wheel host-runtime acceptance, then remove it
-  without changing the accepted v4 package.
+  against the installed DAR 0.1.21 validation wheel. The examples repository
+  now contains the DAR-authoring-finalized v6 successor, which pins DAR 0.1.21
+  and binds the generic llama.cpp capability; its package and offline
+  acceptance tests pass. The generic installed-wheel precondition is
+  satisfied, but the v6 package has not yet passed host-runtime acceptance.
+  Keep the legacy branch until that compatible successor passes host-runtime
+  acceptance, then remove it without changing accepted v4 or v5 packages.
 - [x] T3.4 Preserve exact receiver execution binding, fail-closed registry
   selection, generation limits, lifecycle, tracing, and normalized results.
   The installed DAR wheel passes focused execution-binding, runner, local-model
@@ -116,7 +116,7 @@ implement and rerun them before continuing to the next task.
   caps DAR below 0.2.0; do not treat it as the declared-dependency install
   gate. No live Hub, model, Fastmail, or MCP calls ran.
 - [x] T4.4 Update specs/repository-split/tasks.md and its validation receipt.
-  The local-wheel Fastmail test set passes, but executable package acceptance
-  and transferring/removing its legacy identity branch remain gated on
-  generating a distinct successor through DAR authoring and running it through
-  the host runtime; see T010b3/T012c.
+  The v6 successor is finalized and passes package and offline acceptance
+  checks. Host-runtime acceptance and legacy identity-branch removal remain
+  open under T3.3; v5 host-runtime acceptance is recorded under T010b4. See
+  specs/repository-split/validation.md.

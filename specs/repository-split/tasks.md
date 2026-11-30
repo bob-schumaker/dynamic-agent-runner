@@ -328,7 +328,7 @@ is complete, with final packaging afterward.
       for unmatched tools. The full DAR suite passed (3,196 tests), Ruff and
       docs build pass. The focused MCP, runner, and host suite also passed
       (124 tests) against the installed local DAR validation wheel. Fastmail
-      acceptance remains under T010b3 after model composition.
+      host-runtime acceptance is recorded under T010b4.
     - [x] T010b1b [design] Reuse DAR's existing package-declared
       `terminal_output_processors` contract for Fastmail report normalization.
       `runner.py` already runs exact package assets through the bounded local
@@ -447,6 +447,11 @@ is complete, with final packaging afterward.
       purged from the owner-local store. New terminal diagnostics persist only
       hashes, byte counts, and processor categories. `poetry check --lock`
       passed in the group workspace.
+      On 2026-11-30, a generic v6 successor was also authored and finalized
+      through DAR host commands in examples commit `59c6637`; its package and
+      focused offline acceptance checks pass, and it pins the compatible DAR
+      0.1.21 runtime. The v6 package has not yet been run through the host
+      runtime; T3.3 remains open pending that acceptance and branch removal.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-004, FR-005.
   - Plan: M3; Verification Strategy.
@@ -534,8 +539,10 @@ is complete, with final packaging afterward.
     filename and the generic GGUF pattern verifies it against repository
     metadata; ambiguity still fails closed when omitted. This resolves the
     source-choice contract for successor authoring. The successor package is
-    host-authored and committed; T010b4 remains open for live host-runtime
-    acceptance because the configured Fastmail MCP connection is unavailable.
+    host-authored and committed; v5 host-runtime acceptance is recorded under
+    T010b4. The generic v6 successor is now authored and passes offline
+    acceptance, but has not been run through the host runtime; T3.3 remains
+    open for that acceptance and identity-branch removal.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-005; Fastmail v4 remains read-only and bounded.
   - Plan: M3; Affected Areas; Migration and Rollback.
