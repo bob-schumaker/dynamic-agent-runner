@@ -561,8 +561,9 @@ and recorded one redacted live read-only receipt.
   - Evidence (2026-11-30): a fresh same-profile connection and client
     registration reached Fastmail's consent screen. Read access to email,
     contacts, and calendars was selected; write, delete, and send permissions
-    remained off. The consent step is not yet submitted, so the new connection
-    has no authenticated credential and is not attached to the host.
+    remained off. Consent completed, and an authenticated MCP initialization
+    passed using the system-trusted peer identity. The owner-local host
+    attachment and saved pin remain unchanged pending explicit approval.
 
 - [x] WMS5.8 [tests, implementation] Permit an explicit fresh reviewed MCP
       surface snapshot when refreshing a saved registration after connection

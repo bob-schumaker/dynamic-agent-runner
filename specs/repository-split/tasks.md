@@ -426,8 +426,10 @@ is complete, with final packaging afterward.
       Evidence (2026-11-30): retrying discovered OAuth on the fresh connection
       reached Fastmail's consent screen. Only the read access covering email,
       contacts, and calendars was selected; draft, organize, delete, and send
-      access remained off. Consent has not been submitted, so no credential or
-      authenticated MCP initialization is available yet.
+      access remained off. The consent completed and authenticated MCP
+      initialization passed with the system-trusted peer identity. No tool
+      surface has been reviewed, no mailbox tool invoked, and the saved host
+      attachment and pin remain unchanged.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-004, FR-005.
   - Plan: M3; Verification Strategy.
