@@ -571,7 +571,7 @@ is complete, with final packaging afterward.
 
 ### M4 — Base split acceptance
 
-- [ ] T013 [gate] Accept the additive base split before any clean-break edits.
+- [x] T013 [gate] Accept the additive base split before any clean-break edits.
   - Owner: DAR maintainer.
   - Spec: FR-001 through FR-005.
   - Plan: M4; Verification Strategy; base-split checkpoint.
@@ -594,8 +594,13 @@ is complete, with final packaging afterward.
     its six focused tests (including a synthetic cycle and non-executed import
     fixture) are implemented and pass. The OCI package-build invocation was
     later removed by user direction.
-    T013 remains open until T005d, T009/T011/T012, and all M2/M3 acceptance
-    gates pass.
+    On 2026-11-30, T005d remotes were rechecked, T009 adapter wheel coverage,
+    T011 floorplan destination acceptance, T012 Fastmail destination and v6
+    host-runtime acceptance were reconciled with their receipts, and M2.4b/T3.3
+    were closed after the authorized generic successor run. T005b-index remains
+    deferred as specified. The boundary checker and six tests pass against the
+    three current workspaces. Inventory ownership and compatibility receipts
+    are aligned. The additive base split is accepted; T014–T017 may begin.
 
 ### M5 — Post-base-split clean break
 

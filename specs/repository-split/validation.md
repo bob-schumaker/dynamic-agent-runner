@@ -462,9 +462,14 @@ a synthetic cycle. RED was observed before the checker existed (`FileNotFoundErr
 loading the missing checker); GREEN: `poetry run pytest
 tests/test_repository_boundaries.py -q` passed 6 tests, Ruff passed, and the
 checker passed against all three local repositories. This supplies T013's
-implementation evidence, but does not pass the M4 acceptance gate: T005d,
-T008b2, T009, and T012 remain incomplete. T005b-index is deferred until after
-feature work and T011's local-wheel acceptance is complete.
+implementation evidence. The review gate was completed on 2026-11-30 after
+rechecking the three official remotes, T009's adapter local-wheel matrix,
+T011's examples floorplan installed-wheel receipt, and T012's examples Fastmail
+offline and accepted-package runtime receipts. The six checker tests pass, and
+the checker passes against all three current workspaces. M2.4b and T3.3 are
+closed with the v6 host-runtime receipt above. The inventory maps each moved
+implementation to an accepted destination and preserves its disposition.
+T005b-index remains deferred until final packaging and does not block M4.
 
 ## T008c Qwen3 MLX codec and qualification runner (2026-11-27)
 
