@@ -1,33 +1,34 @@
 <!-- markdownlint-disable MD013 -->
 # Progress
 
-Status refreshed 2026-11-29. Detailed, current task status and validation
+Status refreshed 2026-11-30. Detailed, current task status and validation
 receipts are maintained in the linked spec corpora.
 
 ## Completed Recently
 
-- DAR's generic model-material composition work passed its recorded source
-  suite, Ruff, docs build, and local-wheel Fastmail tests. Exact commands,
-  versions, and caveats are recorded in
-  [`host-model-adapter-composition/tasks.md`](../specs/host-model-adapter-composition/tasks.md)
-  and [`repository-split/tasks.md`](../specs/repository-split/tasks.md).
+- DAR's generic model-material composition work passed its recorded checks.
+  Fastmail successor v5 passed installed-wheel host-runtime acceptance with a
+  single bounded, read-only `search_email` call; its report contained five
+  matched items, all classified `needs_reply`, without truncation or warnings.
+  The exact acceptance evidence is in
+  [`repository-split/tasks.md`](../specs/repository-split/tasks.md).
+- Terminal diagnostics now retain hashes, byte counts, and processor
+  categories. The two retry diagnostics were physically purged from the
+  owner-local store. Implementation and privacy evidence are in the split
+  task record and repository history.
 - The root split-plan and CI-guard updates are committed. Sibling repositories
   have been staged locally and use local wheels while feature development is in
   progress; final packaging is intentionally last.
 
 ## In Progress / Remaining
 
-- `host-model-adapter-composition` still has T3.3 open: remove the remaining
-  Fastmail model/adapter identity branch only after a distinct successor
-  package passes installed-wheel acceptance.
-- The repository split remains before base-split acceptance (T013). Open
-  prerequisites include sibling scaffold completion (T005), floorplan and
-  Fastmail acceptance work (T010/T012), then clean-break rewrites, cross-repo
-  reconciliation, final verification, and final package builds (T014–T019).
-- Do not change the accepted Fastmail v4 package; generate a distinct successor
-  through DAR authoring for the remaining runtime gate. The `dar-package`
-  authoring/material-set prerequisites and exact status are recorded in the
-  split task list.
+- `host-model-adapter-composition` T3.3 remains open: remove the Fastmail
+  model-ID/adapter-ID selection branch. The successor installed-wheel runtime
+  gate has passed; preserve accepted Fastmail v4.
+- Repository split base-split acceptance (T013) remains open. The task list
+  still marks T005 sibling scaffold, T010 floorplan offline acceptance, and
+  T014 onward as remaining gates. T010b4 and T012 are complete. Follow the
+  task list for exact status and sequencing.
 
 ## Authority
 

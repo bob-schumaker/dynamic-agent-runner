@@ -16,6 +16,12 @@
   custom-code support. See
   [`host-model-adapter-composition/spec.md`](../specs/host-model-adapter-composition/spec.md)
   and its plan/tasks for the authoritative contract and implementation state.
+- Fastmail successor package `fastmail-inbox-triage-qwen-v5` has passed the
+  installed-wheel host-runtime acceptance: one bounded, read-only
+  `search_email` call classified five matched messages as `needs_reply`, with
+  no truncation or warnings. The accepted v4 package remains unchanged. T3.3
+  remains open to remove the Fastmail model-ID/adapter-ID selection branch now
+  that this acceptance gate has passed; see the spec task records for evidence.
 - The official repository split is staged locally. The DAR clean break and
   final release are not complete. The current gates and exact acceptance
   evidence are in [`repository-split/tasks.md`](../specs/repository-split/tasks.md);

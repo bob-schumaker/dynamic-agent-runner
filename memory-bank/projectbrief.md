@@ -3,7 +3,7 @@
 ## Project
 
 - Name: `dynamic-agent-runner` (DAR).
-- Repository: `/Users/roschuma/Personal/dynamic-agent-runner`.
+- Repository: `/Users/roschuma/Personal/dynamic-agents/dynamic-agent-runner`.
 - Python package version observed in `pyproject.toml`: `0.1.21`.
 - Package manager/build backend: Poetry.
 
