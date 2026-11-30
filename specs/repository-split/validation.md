@@ -471,6 +471,15 @@ closed with the v6 host-runtime receipt above. The inventory maps each moved
 implementation to an accepted destination and preserves its disposition.
 T005b-index remains deferred until final packaging and does not block M4.
 
+### 2026-11-30 T014a Fastmail probe source removal
+
+After M4 acceptance, DAR's duplicate `fastmail_live_probe.py`,
+`run_fastmail_support_probe.py`, and their dedicated tests were removed. The
+examples-owned probe, support-command, report, and support-matrix suites passed
+18 tests after the removal. No live Fastmail call was made. Migration inventory
+rows now distinguish completed T014a removals from remaining T014b report and
+support-matrix work.
+
 ## T008c Qwen3 MLX codec and qualification runner (2026-11-27)
 
 The Qwen3 tool codec/backend and manual model-interface matrix runner are now

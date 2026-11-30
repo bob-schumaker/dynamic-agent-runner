@@ -617,6 +617,17 @@ is complete, with final packaging afterward.
   - Validation: DAR clean install/build/test/Ruff and affected docs checks;
     public API compatibility checks for every inventory disposition; reverse
     import/cycle checks.
+  - [x] T014a Remove the transferred Fastmail live-probe module and support
+    command from DAR after verifying examples-owned tests. The examples probe
+    and command suites pass; source copies, dedicated tests, and script are
+    removed. Other Fastmail report/support-matrix copies remain for the next
+    T014 slices.
+  - [ ] T014b Remove the remaining Fastmail report/support-matrix behavior,
+    specs, fixtures, and inbound documentation references.
+  - [ ] T014c Remove transferred floorplan probe, script, fixtures, tests, and
+    implementation-specific documentation from DAR.
+  - [ ] T014d Remove the remaining transferred adapter implementations and
+    reconcile package exports, dependencies, docs, and versioned entry points.
   - Evidence: DAR runs without siblings, has no duplicate moved implementation,
     no moved floorplan/Fastmail task behavior remains in DAR, and every affected
     public entry point follows the approved retain/bridge/versioned-move/retire
