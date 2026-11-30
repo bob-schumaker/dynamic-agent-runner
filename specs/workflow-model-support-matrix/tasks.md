@@ -535,7 +535,7 @@ and recorded one redacted live read-only receipt.
     The fresh OAuth flow returned `authorization_required` without a loopback
     callback.
 
-- [x] WMS5.7 [manual gate] Recreate the Fastmail MCP connection and OAuth
+- [ ] WMS5.7 [manual gate] Recreate the Fastmail MCP connection and OAuth
   authentication for the active configured host profile before completing WMS5.6.
   - Spec: FR-006, FR-012, AC-010, AC-011.
   - Depends on: explicit owner authorization for a browser-based OAuth
@@ -558,6 +558,11 @@ and recorded one redacted live read-only receipt.
     after authenticated peer observation. No endpoint, scope, identifier,
     fingerprint, credential, browser URL, mailbox content, model, or Fastmail
     tool data was retained in repository evidence.
+  - Evidence (2026-11-30): a fresh same-profile connection and client
+    registration reached Fastmail's consent screen. Read access to email,
+    contacts, and calendars was selected; write, delete, and send permissions
+    remained off. The consent step is not yet submitted, so the new connection
+    has no authenticated credential and is not attached to the host.
 
 - [x] WMS5.8 [tests, implementation] Permit an explicit fresh reviewed MCP
       surface snapshot when refreshing a saved registration after connection

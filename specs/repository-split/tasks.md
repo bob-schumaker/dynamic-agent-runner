@@ -423,6 +423,11 @@ is complete, with final packaging afterward.
       A system-trusted TLS handshake succeeds, but its current peer identity
       differs from the saved local pin. No local pin, host attachment, package
       binding, workflow registration, or mailbox state was changed.
+      Evidence (2026-11-30): retrying discovered OAuth on the fresh connection
+      reached Fastmail's consent screen. Only the read access covering email,
+      contacts, and calendars was selected; draft, organize, delete, and send
+      access remained off. Consent has not been submitted, so no credential or
+      authenticated MCP initialization is available yet.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-004, FR-005.
   - Plan: M3; Verification Strategy.
