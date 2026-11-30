@@ -839,27 +839,29 @@ class LlamaCppLocalModelAdapter:
             uses_chatml_function_calling = (self._config.model_kwargs or {}).get(
                 "chat_format"
             ) == "chatml-function-calling"
+            tools = (
+                _llama_cpp_chatml_tools(request.tools)
+                if uses_chatml_function_calling
+                else [dict(tool) for tool in request.tools]
+            )
+            tool_choice = request.tool_choice
+            if (
+                tool_choice == "required"
+                and uses_chatml_function_calling
+                and len(tools) == 1
+            ):
+                tool_choice = {
+                    "type": "function",
+                    "function": {"name": tools[0]["function"]["name"]},
+                }
             raw_response = backend.create_chat_completion(
                 messages=(
                     _llama_cpp_chatml_messages(request.messages)
                     if uses_chatml_function_calling
                     else [dict(message) for message in request.messages]
                 ),
-                tools=(
-                    _llama_cpp_chatml_tools(request.tools)
-                    if uses_chatml_function_calling
-                    else [dict(tool) for tool in request.tools]
-                )
-                or None,
-                tool_choice=(
-                    "auto"
-                    if (
-                        request.tool_choice == "required"
-                        and request.tools
-                        and uses_chatml_function_calling
-                    )
-                    else request.tool_choice
-                ),
+                tools=tools or None,
+                tool_choice=tool_choice,
                 response_format=(
                     dict(request.response_format)
                     if request.response_format is not None
@@ -2384,7 +2386,10 @@ def _resolve_default_cache_hit(
     if (
         not candidate.exists()
         or not _is_path_within(snapshot_root, snapshots_root)
-        or not _is_path_within(candidate, repository_root)
+        or not (
+            _is_path_within(candidate, repository_root)
+            or _is_path_within(candidate, Path(cache_root) / "blobs")
+        )
     ):
         return None
     return candidate

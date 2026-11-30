@@ -387,7 +387,7 @@ is complete, with final packaging afterward.
       with `--no-deps`; this verifies code compatibility, not the declared
       dependency-resolution gate or accepted-package runtime. The offline test
       suite is complete.
-    - [ ] T010b4 [examples acceptance] Author and run a distinct Fastmail
+    - [x] T010b4 [examples acceptance] Author and run a distinct Fastmail
       successor package through the authorized DAR authoring and host-runtime
       paths, then pass installation with compatible declared dependency
       metadata. The report normalizer must be included as a DAR terminal
@@ -402,13 +402,10 @@ is complete, with final packaging afterward.
       environment resolves the local runner/examples projects, and the focused
       package tests pass. The exact GGUF is now cached at the approved revision
       with SHA-256 `626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d`.
-      Accepted v4 remains unchanged. Host-runtime acceptance is still open:
-      DAR tool discovery reports that the configured MCP connection is
-      unavailable, so no surface review, package binding/registration, or
-      Fastmail invocation has been performed. The group Poetry project now
-      includes the runner's `llamacpp` extra for the host profile. Resume with
-      the same bounded, read-only `search_email` acceptance after that
-      connection is available.
+      Accepted v4 remains unchanged. At this stage host-runtime acceptance was
+      still open because DAR tool discovery reported that the configured MCP
+      connection was unavailable. The group Poetry project now includes the
+      runner's `llamacpp` extra for the host profile.
       Evidence (2026-11-29): a fresh same-profile connection with the same
       read-only scope was created, and discovered OAuth was started without
       reusing the prior client registration. The authorization process remains
@@ -430,8 +427,24 @@ is complete, with final packaging afterward.
       fresh same-profile connection and its system-trusted peer pin. Authenticated
       initialization and normal `inspect-mcp-tools` discovery passed; the server
       advertised 11 read-only tools including `search_email`. DAR reviewed only
-      `search_email` for read-only use. Package binding/registration and the
-      bounded mailbox search are still outstanding; no mailbox tool was called.
+      `search_email` for read-only use.
+      Evidence (2026-11-30 final): the host selected the committed v5 package,
+      bound and refreshed registration against the active reviewed snapshot,
+      and completed one bounded read-only run. The accepted package digest is
+      `6e354a21a3feb385fdcc8ae91a1b6604c0075fd94adbd4235e2c71dadd53491e`,
+      registration digest is
+      `dc382f662afe2f6b445f9db998db903ea9a878da09329d299b6d8abab38b2542`,
+      run id is `c380e0ba-249f-44a7-8f6e-1bfc3563cf1c`, and the pinned model
+      configuration fingerprint is
+      `8f5619a7dd6215ced444ecc4966b849f453e7ba89376e046c4a08c4f0de34bcb`.
+      The normalized report was `complete` for the previous 24-hour window,
+      with five matched items, five `needs_reply` classifications, no
+      truncation, and no warnings. The package exposes only `search_email` and
+      caps the run at one tool call. The terminal diagnostics containing
+      pre-normalized model output were revoked; no active diagnostic remains.
+      DAR's opaque state store retains revoked payload bytes until record
+      cleanup, outside the committed acceptance evidence. `poetry check --lock`
+      passed in the group workspace.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-004, FR-005.
   - Plan: M3; Verification Strategy.

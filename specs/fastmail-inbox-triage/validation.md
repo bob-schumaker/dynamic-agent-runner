@@ -163,8 +163,42 @@ classification, and no warnings. The package exposes only the one read-only
 | Run id | `82c8e0af-9be5-4faa-9411-9ccb1f3c4cb3` |
 | Warnings | 0 |
 
+## T010b4 v5 Host-Runtime Acceptance Receipt
+
+One owner-authorized run completed through the installed group Poetry host and
+the active reviewed read-only `search_email` binding. The package's single
+allowed tool was called once; the host accepted the normalized terminal report.
+The committed acceptance evidence contains no mailbox content. The two
+temporary terminal diagnostics created during retry were revoked after the
+redacted result was recorded. DAR's opaque state store retains revoked payload
+bytes until record cleanup; the owner-local store was not physically scrubbed.
+
+| Field | Result |
+| --- | --- |
+| Package id | `fastmail-inbox-triage-qwen-v5` |
+| Package digest | `6e354a21a3feb385fdcc8ae91a1b6604c0075fd94adbd4235e2c71dadd53491e` |
+| Registration digest | `dc382f662afe2f6b445f9db998db903ea9a878da09329d299b6d8abab38b2542` |
+| Run id | `c380e0ba-249f-44a7-8f6e-1bfc3563cf1c` |
+| Configuration fingerprint | `8f5619a7dd6215ced444ecc4966b849f453e7ba89376e046c4a08c4f0de34bcb` |
+| Run status | `completed` |
+| Terminal report | `complete`, previous 24 hours, 5 matched / 5 items, no truncation, 0 warnings |
+| Classification distribution | 5 `needs_reply` |
+| Tool policy | One read-only `search_email`; maximum one call |
+| Active terminal diagnostics | 0 |
+
+The acceptance exposed two host compatibility defects and both were fixed:
+the offline resolver now accepts a Hugging Face snapshot symlink only when its
+target is inside that cache's `blobs` directory, and ChatML function calling
+maps `required` to a named choice when one tool is exposed. The pinned GGUF
+resolved from the default cache with network access disabled. `poetry check
+--lock` passed for the group workspace. A focused self-check passed for both
+the cache-link boundary and named tool-choice forwarding. Runner pytest was
+not run because its Poetry lock is stale and `poetry install --with dev --with
+docs` stops with a request to regenerate the lock; the lock was left unchanged.
+
 ## Manual Gates
 
 - Every future live acceptance requires separate explicit authorization. Retain
   only redacted status, digest, dispatch count, configuration fingerprint, and
-  diagnostics.
+  diagnostics in committed evidence. The owner-local store needs a separate
+  retention policy to physically remove revoked diagnostic payloads.
