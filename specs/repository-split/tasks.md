@@ -414,7 +414,12 @@ is complete, with final packaging afterward.
       reusing the prior client registration. The authorization process remains
       ended without its loopback callback and returned `authorization_required`;
       the browser-control service could not inspect the open browser. No new
-      credential or MCP surface has been verified.
+      credential or MCP surface has been verified. Local state confirms that
+      the fresh connection matches the active profile and read-only scope, has
+      exactly one bound client registration with Fastmail's documented loopback
+      redirect shape, and still requires authentication. Discovered metadata
+      advertises the expected authorization-code, public-client, and S256 PKCE
+      capabilities; the installed runner wheel matches the current checkout.
       A system-trusted TLS handshake succeeds, but its current peer identity
       differs from the saved local pin. No local pin, host attachment, package
       binding, workflow registration, or mailbox state was changed.
