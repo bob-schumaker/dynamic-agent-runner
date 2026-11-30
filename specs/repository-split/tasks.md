@@ -390,11 +390,12 @@ is complete, with final packaging afterward.
       successor package through the authorized DAR authoring and host-runtime
       paths, then pass installation with compatible declared dependency
       metadata. The report normalizer must be included as a DAR terminal
-      processor. Keep accepted v4 immutable. This remains blocked here because
-      the host-provided `dar-package` command and host-issued material-set ID
-      are unavailable; the exact Qwen GGUF is absent from the configured cache.
-      No model download, internal-authoring bypass, alternate model, or accepted
-      package rewrite is authorized by this task.
+      processor. Keep accepted v4 immutable. The group Poetry environment now
+      provides `dar-package`, but this remains blocked until a human-selected
+      authoring manifest is issued by the host and the exact Qwen GGUF is
+      available in the configured cache. No model download, internal-authoring
+      bypass, alternate model, or accepted package rewrite is authorized by
+      this task.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-004, FR-005.
   - Plan: M3; Verification Strategy.
