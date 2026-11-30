@@ -37,9 +37,8 @@ read-only MCP target.
 3. Map callback and validation failures to package-owned errors without
    returning raw remote content or callback exception text to the model.
 4. Route explicitly registered semantic bindings through the generic host
-   registration path and preserve ordinary pass-through. Retain the legacy
-   Fastmail adapter-ID fallback until examples acceptance passes and M2.4b
-   removes it.
+   registration path and preserve ordinary pass-through. M2.4b removed the
+   legacy Fastmail semantic constructor after examples host-runtime acceptance.
 
 ### M3 — Integrate and remove duplicate Fastmail host code
 

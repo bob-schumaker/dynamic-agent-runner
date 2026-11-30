@@ -377,8 +377,8 @@ is complete, with final packaging afterward.
       in `specs/host-model-adapter-composition/tasks.md`. The generic GGUF
       installed-wheel invocation passed. The legacy Fastmail terminal
       normalization branch was removed after the successor declared its
-      processor (runner commit `1f12ed94`); T3.3 remains open for successor
-      package host-runtime acceptance under T010b4.
+      processor (runner commit `1f12ed94`). The generic v6 host-runtime
+      acceptance and model identity-branch removal are complete under T3.3.
     - [x] T010b3 [examples acceptance] Run Fastmail's offline acceptance cases
       against the approved local DAR contracts and locally built examples wheel.
       The accepted v4 package bytes are recovered and verified; its descriptor
@@ -542,9 +542,9 @@ is complete, with final packaging afterward.
     metadata; ambiguity still fails closed when omitted. This resolves the
     source-choice contract for successor authoring. The successor package is
     host-authored and committed; v5 host-runtime acceptance is recorded under
-    T010b4. The generic v6 successor is now authored and passes offline
-    acceptance, but has not been run through the host runtime; T3.3 remains
-    open for that acceptance and identity-branch removal.
+    T010b4. The generic v6 successor is authored, passes offline acceptance,
+    and completed host-runtime acceptance. T3.3 records identity-branch
+    removal; M2.4b records removal of the obsolete semantic constructor.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-005; Fastmail v4 remains read-only and bounded.
   - Plan: M3; Affected Areas; Migration and Rollback.

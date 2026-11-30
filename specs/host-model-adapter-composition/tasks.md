@@ -121,6 +121,6 @@ implement and rerun them before continuing to the next task.
   gate. No live Hub, model, Fastmail, or MCP calls ran.
 - [x] T4.4 Update specs/repository-split/tasks.md and its validation receipt.
   The v6 successor is finalized and passes package and offline acceptance
-  checks. Host-runtime acceptance and legacy identity-branch removal remain
-  open under T3.3; v5 host-runtime acceptance is recorded under T010b4. See
-  specs/repository-split/validation.md.
+  checks. Generic v6 host-runtime acceptance and legacy identity-branch removal
+  are complete under T3.3; v5 host-runtime acceptance is recorded under
+  T010b4. See specs/repository-split/validation.md.
