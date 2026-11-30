@@ -60,10 +60,6 @@ from dynamic_agent_runner.workflow_host.fastmail_triage import (
     default_fastmail_triage_query,
     project_fastmail_triage_result,
 )
-from dynamic_agent_runner.workflow_host.fastmail_triage_report import (
-    FastmailTriageReportError,
-    normalize_fastmail_triage_report,
-)
 from dynamic_agent_runner.workflow_host.mcp_binding import (
     MCPWorkflowCapabilityBindingControlPlane,
 )
@@ -1555,13 +1551,6 @@ def _terminal_output(
         raise RunDarWorkflowError("workflow terminal output is not a message")
     if len(value.encode("utf-8")) > 32 * 1024:
         raise RunDarWorkflowError("workflow terminal output exceeds the response limit")
-    if adapter_id == FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID:
-        try:
-            value = json.dumps(
-                normalize_fastmail_triage_report(value), separators=(",", ":")
-            )
-        except FastmailTriageReportError as error:
-            raise RunDarWorkflowError("Fastmail terminal output is invalid") from error
     output = {"message": value}
     required_fields = contract.get("required_fields")
     if not isinstance(required_fields, list) or any(
