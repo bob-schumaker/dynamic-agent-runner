@@ -944,9 +944,10 @@ profile tests, plus the generic GGUF host package invocation test. No live
 model, MCP, Fastmail, or Hub calls ran.
 This does not establish clean dependency resolution: accepted v4 declares DAR
 0.2.1, while examples currently requires `>=0.1.21,<0.2.0` and the built DAR
-wheel identifies as 0.1.21. Keep T010b3/T012c open until version metadata and
-the DAR wheel are aligned and the host-finalized successor passes offline
-runtime acceptance.
+wheel identifies as 0.1.21. The source transfer and offline case-suite tasks
+T012 and T010b3 are complete. T010b4 remains open for host-authorized successor
+authoring, accepted-package runtime acceptance, and compatible declared
+dependency installation.
 
 The pinned Qwen GGUF source was checked by exact repository ID, filename, and
 revision in DAR's configured Hugging Face cache. It is not cached. Its Hub
@@ -969,8 +970,8 @@ passed. Installation used `--no-deps`: examples still declares
 `dynamic-agent-runner >=0.1.21,<0.2.0`, so this proves installed-code
 compatibility but does not pass the declared dependency-resolution gate. The
 accepted v4 package was not rewritten or invoked; generating its successor
-through DAR authoring and validating host execution remain open. The required
-host-provided `dar-package` command and host-issued material-set ID are not
-available in this environment, and the exact Qwen GGUF is not cached. No
+through DAR authoring and validating host execution remain open under T010b4.
+The required host-provided `dar-package` command and host-issued material-set
+ID are not available in this environment, and the exact Qwen GGUF is not cached. No
 internal authoring API, alternate model, or live Hub/model/Fastmail/MCP call
 was used to bypass that gate.

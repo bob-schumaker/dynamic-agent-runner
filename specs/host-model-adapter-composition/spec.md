@@ -4,7 +4,8 @@
 
 - Feature slug: `host-model-adapter-composition`
 - Mode: light
-- Status: approved for implementation on 2026-11-29
+- Status: core composition implemented and validated; Fastmail package acceptance
+  and legacy identity-branch removal remain open
 - Owner: dynamic-agent-runner maintainers
 - Related: [`repository-split`](../repository-split/spec.md),
   [`external-model-adapter-protocol`](../external-model-adapter-protocol/spec.md),

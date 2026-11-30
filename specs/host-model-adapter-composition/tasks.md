@@ -1,6 +1,8 @@
 # Host Model Adapter Composition Tasks
 
-Status: Approved for implementation on 2026-11-29; implementation in progress.
+Status: Core composition implemented and validated through T4. Fastmail
+accepted-package runtime acceptance and legacy identity-branch removal remain
+open under T3.3/T010b3/T012c.
 
 Implementation is test-first. Add focused fake-only tests, observe RED, then
 implement and rerun them before continuing to the next task.
@@ -70,9 +72,12 @@ implement and rerun them before continuing to the next task.
   passes `test_host_runs_generic_gguf_pattern_from_its_bound_content_store`
   against the installed DAR 0.1.21 validation wheel. Fastmail installed-wheel
   acceptance and branch removal remain open. The generic installed-wheel
-  precondition is satisfied; retain the legacy branch only until a distinct,
-  DAR-authoring-finalized Fastmail package revision passes compatible-wheel
-  acceptance, then remove it without changing the accepted v4 package.
+  precondition is satisfied. The current Fastmail offline test suite passes
+  from installed local wheels, but the accepted v4 descriptor requires DAR
+  0.2.1 while published examples metadata still excludes 0.2.x. Retain the
+  legacy branch until a distinct, DAR-authoring-finalized Fastmail package
+  revision passes compatible-wheel host-runtime acceptance, then remove it
+  without changing the accepted v4 package.
 - [x] T3.4 Preserve exact receiver execution binding, fail-closed registry
   selection, generation limits, lifecycle, tracing, and normalized results.
   The installed DAR wheel passes focused execution-binding, runner, local-model

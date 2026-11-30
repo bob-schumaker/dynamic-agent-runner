@@ -4,8 +4,9 @@
 
 - Feature slug: `local-model-runner-interface`
 - Mode: guided
-- Status: implemented through the T5 manual gate and canonical generation-budget
-  adoption
+- Status: implemented through T6 pattern-selected causal-LM and
+  causal-LM-plus-PEFT profiles; implementation and installed-wheel evidence are
+  recorded in `host-model-adapter-composition` T3/T4
 - Owner: dynamic-agent-runner local-model and workflow-host boundaries
 - Plan: `plan.md`
 - Tasks: `tasks.md`

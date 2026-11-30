@@ -2,9 +2,11 @@
 
 ## Status
 
-Completed through M10. This plan unlocked capability-requirements C5. All
-implementation remained fake-only and test-first; WMS3.3 supplied the separate
-authorized MPS acceptance gate.
+Completed through M11. This plan unlocked capability-requirements C5. M11's
+pattern-resolved construction sources, package binding, and path-backed
+preparation are implemented under `host-model-adapter-composition` T1/T2/T4.
+All implementation remained fake-only and test-first; WMS3.3 supplied the
+separate authorized MPS acceptance gate.
 
 ## Goal
 

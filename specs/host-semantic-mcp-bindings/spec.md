@@ -4,7 +4,9 @@
 
 - Feature slug: `host-semantic-mcp-bindings`
 - Mode: light
-- Status: implemented; Fastmail migration and acceptance remain open
+- Status: DAR contract implemented; Fastmail source transfer and offline suite
+  are complete; accepted-package compatibility and legacy fallback removal
+  remain open
 - Owner: dynamic-agent-runner maintainers
 - Related: [`repository-split`](../repository-split/spec.md),
   [`mcp-runtime-integration`](../mcp-runtime-integration/spec.md),

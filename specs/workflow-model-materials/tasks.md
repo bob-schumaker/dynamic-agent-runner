@@ -1,6 +1,6 @@
 # Workflow Model Materials Tasks
 
-Status: implemented through M10. Runtime implementation was fake-only and
+Status: implemented through M11. Runtime implementation was fake-only and
 test-first until the separately authorized WMS3.3 MPS completion gate;
 completion evidence is recorded under each task.
 
@@ -292,7 +292,12 @@ lock and package-binding obligations visible in this feature's corpus.
   for host content-store objects while preserving v1/v2 canonical bytes.
 - [x] M11.2 [tests/implementation] Verify host-store identity and content
   digests; local-source misses must not fall through to transport or scanning.
-- [ ] M11.3 [implementation] Bind a resolved pattern lock into the constructed
-  package before manifest digest and package identity are finalized.
-- [ ] M11.4 [implementation] Route selected source files through verified
+- [x] M11.3 [implementation] Bind a resolved pattern lock into the constructed
+  package before manifest digest and package identity are finalized. Evidence:
+  `host-model-adapter-composition` T4.1 verifies pre-finalization lock writing
+  and inclusion of the lock and digest in finalized package identity.
+- [x] M11.4 [implementation] Route selected source files through verified
   path-backed preparation so model weights are not loaded into a byte mapping.
+  Evidence: `host-model-adapter-composition` T4.2 verifies matching host-store
+  preparation and foreign-store refusal without fallback; focused preparation
+  and installed-wheel runner tests are recorded under T3.4/T4.3.

@@ -337,7 +337,7 @@ is complete, with final packaging afterward.
       before package identity is committed; changing model material creates a
       new package revision. Exact material digests remain integrity data, not
       model admission keys.
-    - [ ] T010b2 [DAR contract] Implement host model adapter composition from
+    - [x] T010b2 [DAR contract] Implement host model adapter composition from
       the approved `specs/host-model-adapter-composition/spec.md` and
       `plan.md`. Reconcile
       `workflow-model-materials` and `local-model-runner-interface` so DAR
@@ -370,10 +370,12 @@ is complete, with final packaging afterward.
       loading the backend. The GGUF source request also supports an optional
       exact Hub filename for repositories with multiple quantizations; the
       DAR pattern validates it, with ambiguity still rejected when omitted.
-      Full-suite/local-wheel verification is complete; installed-wheel
-      Fastmail package-runtime acceptance remains open. See T3/T4 in
-      `specs/host-model-adapter-composition/tasks.md`.
-    - [ ] T010b3 [examples acceptance] Run Fastmail's offline acceptance cases
+      Core composition and installed-wheel verification are complete; see T3/T4
+      in `specs/host-model-adapter-composition/tasks.md`. The generic GGUF
+      installed-wheel invocation passed, and T3.3 remains open only for the
+      Fastmail-compatible successor package acceptance and subsequent legacy
+      branch removal. Fastmail compatibility gates remain under T010b4.
+    - [x] T010b3 [examples acceptance] Run Fastmail's offline acceptance cases
       against the approved local DAR contracts and locally built examples wheel.
       The accepted v4 package bytes are recovered and verified; its descriptor
       requires DAR 0.2.1, while the published project metadata remains DAR
@@ -382,14 +384,17 @@ is complete, with final packaging afterward.
       0.2.1 and the local examples 0.1.0 wheel passed the full Fastmail test
       set (27 tests) from installed wheel imports. The wheels were installed
       with `--no-deps`; this verifies code compatibility, not the declared
-      dependency-resolution gate. The accepted-package host-runtime test and
-      successor package generation through DAR authoring remain open. Its
-      Qwen GGUF is absent from the configured local cache; no model download
-      was attempted. The authorized authoring path requires host-provided
-      `dar-package` plus a host-issued material-set ID, and neither is exposed
-      in this environment. Continue only in that host-authorized context;
-      never substitute a different model, use internal APIs as an authoring
-      bypass, or rewrite the accepted package identity.
+      dependency-resolution gate or accepted-package runtime. The offline test
+      suite is complete.
+    - [ ] T010b4 [examples acceptance] Author and run a distinct Fastmail
+      successor package through the authorized DAR authoring and host-runtime
+      paths, then pass installation with compatible declared dependency
+      metadata. The report normalizer must be included as a DAR terminal
+      processor. Keep accepted v4 immutable. This remains blocked here because
+      the host-provided `dar-package` command and host-issued material-set ID
+      are unavailable; the exact Qwen GGUF is absent from the configured cache.
+      No model download, internal-authoring bypass, alternate model, or accepted
+      package rewrite is authorized by this task.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-004, FR-005.
   - Plan: M3; Verification Strategy.
@@ -437,7 +442,7 @@ is complete, with final packaging afterward.
     preserve the probe's source history. Keep the DAR source copy through
     T013's M4 base-split acceptance; T014 removes it only in M5.
 
-- [ ] T012 [implementation] Transfer Fastmail workflow package, probes, fixtures,
+- [x] T012 [implementation] Transfer Fastmail workflow package, probes, fixtures,
   tests/docs/evidence, and history to `dynamic-agent-examples`.
   - [x] T012a — moved the pure bounded-report parser and its seven offline
     tests into `dynamic_agent_examples.fastmail.report`, along with the six-file
@@ -455,25 +460,28 @@ is complete, with final packaging afterward.
     passes against the copied package. The descriptor requires DAR 0.2.1;
     retain that accepted metadata and gate runnable acceptance on a compatible
     local DAR wheel.
-  - [ ] T012c — transfer the remaining Fastmail binding/model/probe/script
+  - [x] T012c — transfer the remaining Fastmail binding/model/probe/script
     implementation and contract tests after semantic MCP and model composition
     are consumed. The examples-owned binding, model, live probe, support
-    command, and fake-only tests are now present and pass from local wheels
-    (63 examples tests; Ruff and Sphinx pass).
+    command, report normalizer, and fake-only tests are present. The examples
+    workspace records
+    63 tests passing from installed DAR 0.1.21/examples 0.1.0 wheels; the
+    runner's temporary DAR 0.2.1/examples 0.1.0 wheels passed the 27-test
+    Fastmail set with `--no-deps`. Ruff and Sphinx pass in the examples
+    workspace. These results complete source transfer and offline code
+    validation, but do not establish accepted-package runtime or declared
+    dependency compatibility. Accepted-package execution remains under T010b4.
     Filtered module and dedicated-test history is preserved on the examples
     ref `history/fastmail-runtime`; mixed-file test provenance remains a
     function-history exception.
     The report normalizer is an examples-owned executable asset that emits the
-    existing DAR terminal-processor envelope. Finalize it through DAR's
-    authoring path in a distinct package revision, then run compatible
-    installed-wheel acceptance. Keep accepted v4 byte-for-byte immutable; do
-    not hand-create its successor manifest or report acceptance before the
-    version gate passes. The pinned Qwen GGUF was checked by exact repository,
-    filename, and revision in DAR's configured Hugging Face cache and is not
-    cached. The Hub source now accepts an optional filename and the generic
-    GGUF pattern verifies it against repository metadata; ambiguity still
-    fails closed when omitted. This resolves the source-choice contract for
-    successor authoring. No model download was attempted.
+    existing DAR terminal-processor envelope. The pinned Qwen GGUF was checked
+    by exact repository, filename, and revision in DAR's configured Hugging
+    Face cache and is not cached. The Hub source now accepts an optional
+    filename and the generic GGUF pattern verifies it against repository
+    metadata; ambiguity still fails closed when omitted. This resolves the
+    source-choice contract for successor authoring. No model download was
+    attempted.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-005; Fastmail v4 remains read-only and bounded.
   - Plan: M3; Affected Areas; Migration and Rollback.
