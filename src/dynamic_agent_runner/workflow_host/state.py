@@ -237,6 +237,25 @@ class PrivateStateStore:
                 raise OpaqueRecordError(f"opaque record is {record.state}")
             self._change_state_in_records(records, handle, "revoked")
 
+    def purge_revoked(
+        self, handle: str, *, expected_kind: str, owner: str
+    ) -> None:
+        """Remove one authenticated, revoked record from the private store."""
+
+        _require_nonempty(expected_kind, "expected_kind")
+        _require_nonempty(owner, "owner")
+        with self._mutation_lock():
+            records = self._read_records()
+            record = self._validated_record_from_records(
+                handle, owner=owner, records=records
+            )
+            if record.kind != expected_kind:
+                raise OpaqueRecordError("opaque record kind does not match")
+            if record.state != "revoked":
+                raise OpaqueRecordError(f"opaque record is {record.state}")
+            del records[handle]
+            self._write_records(records)
+
     def consume(
         self,
         handle: str,

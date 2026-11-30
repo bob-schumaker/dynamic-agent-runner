@@ -174,6 +174,84 @@ def test_consume_and_issue_moves_records_under_one_lock(tmp_path: Path) -> None:
     ).payload == {"status": "dispatched"}
 
 
+def test_purge_revoked_removes_only_the_exact_authenticated_record(
+    tmp_path: Path,
+) -> None:
+    store = _store(tmp_path)
+    diagnostic = store.issue(
+        kind="terminal_processor_diagnostic",
+        owner="local-user",
+        payload={"original": "private terminal output"},
+        expires_at=NOW + timedelta(days=1),
+        now=NOW,
+    )
+    unrelated = store.issue(
+        kind="terminal_processor_diagnostic",
+        owner="local-user",
+        payload={"run_id": "unrelated"},
+        expires_at=NOW + timedelta(days=1),
+        now=NOW,
+    )
+    store.revoke(diagnostic, owner="local-user", now=NOW)
+
+    store.purge_revoked(
+        diagnostic,
+        expected_kind="terminal_processor_diagnostic",
+        owner="local-user",
+    )
+
+    raw_records = (tmp_path / "state" / "records.json").read_text(encoding="utf-8")
+    assert "private terminal output" not in raw_records
+    assert diagnostic not in raw_records
+    assert store.load(
+        unrelated,
+        expected_kind="terminal_processor_diagnostic",
+        owner="local-user",
+        now=NOW,
+    ).payload == {"run_id": "unrelated"}
+    with pytest.raises(OpaqueRecordError, match="unknown or forged"):
+        store.load(
+            diagnostic,
+            expected_kind="terminal_processor_diagnostic",
+            owner="local-user",
+            now=NOW,
+        )
+
+
+def test_purge_revoked_rejects_active_wrong_kind_and_wrong_owner_records(
+    tmp_path: Path,
+) -> None:
+    store = _store(tmp_path)
+    handle = store.issue(
+        kind="terminal_processor_diagnostic",
+        owner="local-user",
+        payload={"run_id": "private"},
+        expires_at=NOW + timedelta(days=1),
+        now=NOW,
+    )
+
+    with pytest.raises(OpaqueRecordError, match="active"):
+        store.purge_revoked(
+            handle,
+            expected_kind="terminal_processor_diagnostic",
+            owner="local-user",
+        )
+
+    store.revoke(handle, owner="local-user", now=NOW)
+    with pytest.raises(OpaqueRecordError, match="kind"):
+        store.purge_revoked(
+            handle,
+            expected_kind="workflow_action_intent",
+            owner="local-user",
+        )
+    with pytest.raises(OpaqueRecordError, match="owner"):
+        store.purge_revoked(
+            handle,
+            expected_kind="terminal_processor_diagnostic",
+            owner="other-user",
+        )
+
+
 def test_replace_active_payload_requires_the_current_authenticated_digest(
     tmp_path: Path,
 ) -> None:

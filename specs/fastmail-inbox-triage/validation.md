@@ -169,9 +169,9 @@ One owner-authorized run completed through the installed group Poetry host and
 the active reviewed read-only `search_email` binding. The package's single
 allowed tool was called once; the host accepted the normalized terminal report.
 The committed acceptance evidence contains no mailbox content. The two
-temporary terminal diagnostics created during retry were revoked after the
-redacted result was recorded. DAR's opaque state store retains revoked payload
-bytes until record cleanup; the owner-local store was not physically scrubbed.
+temporary terminal diagnostics created during retry were purged from DAR's
+owner-local store after the redacted result was recorded. Future terminal
+diagnostics retain only digests, byte counts, and processor categories.
 
 | Field | Result |
 | --- | --- |
@@ -184,21 +184,24 @@ bytes until record cleanup; the owner-local store was not physically scrubbed.
 | Terminal report | `complete`, previous 24 hours, 5 matched / 5 items, no truncation, 0 warnings |
 | Classification distribution | 5 `needs_reply` |
 | Tool policy | One read-only `search_email`; maximum one call |
-| Active terminal diagnostics | 0 |
+| Retry terminal diagnostics purged | 2 |
+| Future terminal diagnostic content | Digests, byte counts, categories only |
 
 The acceptance exposed two host compatibility defects and both were fixed:
 the offline resolver now accepts a Hugging Face snapshot symlink only when its
 target is inside that cache's `blobs` directory, and ChatML function calling
-maps `required` to a named choice when one tool is exposed. The pinned GGUF
-resolved from the default cache with network access disabled. `poetry check
---lock` passed for the group workspace. A focused self-check passed for both
-the cache-link boundary and named tool-choice forwarding. Runner pytest was
-not run because its Poetry lock is stale and `poetry install --with dev --with
-docs` stops with a request to regenerate the lock; the lock was left unchanged.
+maps `required` to a named choice when one tool is exposed. Terminal processor
+diagnostics now retain metadata only, and the state store can physically purge
+one exact authenticated revoked record. The pinned GGUF resolved from the
+default cache with network access disabled. `poetry check --lock` passed for
+the group workspace. Focused adapter self-checks passed; the runner state and
+runner suites passed (86 tests). The runner's documented dev install still
+stops on its stale Poetry lock, so pytest was installed directly into its
+virtual environment for these focused runs; the lock was left unchanged.
 
 ## Manual Gates
 
 - Every future live acceptance requires separate explicit authorization. Retain
   only redacted status, digest, dispatch count, configuration fingerprint, and
-  diagnostics in committed evidence. The owner-local store needs a separate
-  retention policy to physically remove revoked diagnostic payloads.
+  diagnostics in committed evidence. DAR terminal diagnostics now store only
+  hashes, byte counts, and repair categories.

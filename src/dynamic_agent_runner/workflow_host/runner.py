@@ -190,12 +190,12 @@ class RedactedRunTrace:
 
 @dataclass(frozen=True)
 class TerminalProcessorDiagnostic:
-    """Authenticated local-only retained processor input and admitted output."""
+    """Authenticated local-only processor metadata without terminal content."""
 
-    original: bytes
     original_digest: str
-    admitted: bytes | None
+    original_byte_count: int
     admitted_digest: str | None
+    admitted_byte_count: int | None
     repair_categories: tuple[str, ...]
 
 
@@ -294,7 +294,9 @@ class _DebugDiagnosticCollector:
 
         if terminal is None:
             return
-        byte_count = len(terminal.original) + len(terminal.admitted or b"")
+        byte_count = len(
+            json.dumps(_terminal_diagnostic_payload(terminal)).encode("utf-8")
+        )
         if self._bytes + byte_count > _MAX_DEBUG_DIAGNOSTIC_BYTES:
             self.retention_limited = True
             return
@@ -963,14 +965,12 @@ class WorkflowRunner:
                 owner=self._terminal_diagnostic_owner,
                 payload={
                     "run_id": run_id,
-                    "original_base64": base64.b64encode(original).decode("ascii"),
                     "original_digest": _digest_bytes(original),
-                    "admitted_base64": (
-                        base64.b64encode(admitted).decode("ascii")
-                        if admitted is not None
-                        else None
-                    ),
+                    "original_byte_count": len(original),
                     "admitted_digest": _digest_bytes(admitted)
+                    if admitted is not None
+                    else None,
+                    "admitted_byte_count": len(admitted)
                     if admitted is not None
                     else None,
                     "repair_categories": list(repair_categories),
@@ -1750,31 +1750,49 @@ def _terminal_processor_category(evidence: Mapping[str, object]) -> str:
 def _terminal_processor_diagnostic(
     payload: Mapping[str, object],
 ) -> TerminalProcessorDiagnostic:
-    original = _diagnostic_bytes(payload.get("original_base64"))
-    admitted_value = payload.get("admitted_base64")
-    admitted = _diagnostic_bytes(admitted_value) if admitted_value is not None else None
     original_digest = payload.get("original_digest")
     admitted_digest = payload.get("admitted_digest")
+    original_byte_count = payload.get("original_byte_count")
+    admitted_byte_count = payload.get("admitted_byte_count")
     categories = payload.get("repair_categories")
+    if "original_base64" in payload or "admitted_base64" in payload:
+        original = _diagnostic_bytes(payload.get("original_base64"))
+        admitted_value = payload.get("admitted_base64")
+        admitted = (
+            _diagnostic_bytes(admitted_value)
+            if admitted_value is not None
+            else None
+        )
+        if original_digest != _digest_bytes(original) or (
+            admitted is not None and admitted_digest != _digest_bytes(admitted)
+        ):
+            raise RunDarWorkflowError("terminal processor diagnostic is unavailable")
+        original_byte_count = len(original)
+        admitted_byte_count = len(admitted) if admitted is not None else None
     if (
         not isinstance(original_digest, str)
-        or original_digest != _digest_bytes(original)
-        or admitted is not None
+        or len(original_digest) != 64
+        or any(character not in "0123456789abcdef" for character in original_digest)
+        or not _nonnegative_int(original_byte_count)
+        or (admitted_digest is None) != (admitted_byte_count is None)
+        or admitted_digest is not None
         and (
             not isinstance(admitted_digest, str)
-            or admitted_digest != _digest_bytes(admitted)
+            or len(admitted_digest) != 64
+            or any(character not in "0123456789abcdef" for character in admitted_digest)
+            or not _nonnegative_int(admitted_byte_count)
         )
-        or admitted is None
-        and admitted_digest is not None
         or not isinstance(categories, list)
         or any(not isinstance(category, str) or not category for category in categories)
     ):
         raise RunDarWorkflowError("terminal processor diagnostic is unavailable")
     return TerminalProcessorDiagnostic(
-        original=original,
         original_digest=original_digest,
-        admitted=admitted,
+        original_byte_count=original_byte_count,
         admitted_digest=admitted_digest if isinstance(admitted_digest, str) else None,
+        admitted_byte_count=(
+            admitted_byte_count if isinstance(admitted_byte_count, int) else None
+        ),
         repair_categories=tuple(categories),
     )
 
@@ -1785,14 +1803,10 @@ def _terminal_diagnostic_payload(
     if diagnostic is None:
         return None
     return {
-        "original_base64": base64.b64encode(diagnostic.original).decode("ascii"),
         "original_digest": diagnostic.original_digest,
-        "admitted_base64": (
-            base64.b64encode(diagnostic.admitted).decode("ascii")
-            if diagnostic.admitted is not None
-            else None
-        ),
+        "original_byte_count": diagnostic.original_byte_count,
         "admitted_digest": diagnostic.admitted_digest,
+        "admitted_byte_count": diagnostic.admitted_byte_count,
         "repair_categories": list(diagnostic.repair_categories),
     }
 

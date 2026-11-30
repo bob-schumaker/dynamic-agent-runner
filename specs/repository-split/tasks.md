@@ -440,10 +440,9 @@ is complete, with final packaging afterward.
       The normalized report was `complete` for the previous 24-hour window,
       with five matched items, five `needs_reply` classifications, no
       truncation, and no warnings. The package exposes only `search_email` and
-      caps the run at one tool call. The terminal diagnostics containing
-      pre-normalized model output were revoked; no active diagnostic remains.
-      DAR's opaque state store retains revoked payload bytes until record
-      cleanup, outside the committed acceptance evidence. `poetry check --lock`
+      caps the run at one tool call. The two retry diagnostics were physically
+      purged from the owner-local store. New terminal diagnostics persist only
+      hashes, byte counts, and processor categories. `poetry check --lock`
       passed in the group workspace.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-004, FR-005.
