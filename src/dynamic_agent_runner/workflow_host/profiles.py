@@ -28,16 +28,10 @@ from dynamic_agent_runner.openai_client import (
 from dynamic_agent_runner.apple_foundation_models import (
     preflight_apple_foundation_models,
 )
-from dynamic_agent_runner.workflow_host.fastmail_triage_model import (
-    FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
-    FASTMAIL_TRIAGE_MODEL_ALIAS,
-    create_fastmail_triage_llama_cpp_adapter as _create_fastmail_triage_llama_cpp_adapter,
-)
 from dynamic_agent_runner.workflow_host.model_execution_binding import (
     ModelExecutionBinding,
 )
 
-FASTMAIL_TRIAGE_MODEL_ID = "Qwen/Qwen2.5-3B-Instruct-GGUF"
 PREPARED_TRANSFORMERS_ADAPTER_ID = "transformers-peft-adapter-v1"
 PREPARED_TRANSFORMERS_RUNNER_ID = "transformers-peft-v1"
 
@@ -229,18 +223,6 @@ class LocalModelProfileControlPlane:
             capabilities={"text_generation"},
         )
 
-    def create_fastmail_triage_llama_cpp(self) -> LocalModelProfile:
-        """Persist the fixed offline Qwen profile for Fastmail triage only."""
-
-        return self._issue(
-            model_id=FASTMAIL_TRIAGE_MODEL_ID,
-            execution_model_id=FASTMAIL_TRIAGE_MODEL_ALIAS,
-            adapter_id=FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
-            base_url=None,
-            profile_requirement="local-general-model",
-            capabilities={"text_generation"},
-        )
-
     def create_prepared_transformers(
         self,
         *,
@@ -384,19 +366,6 @@ def create_local_adapter(profile: LocalModelProfile) -> OpenAIClientAdapter:
     )
 
 
-def create_fastmail_triage_llama_cpp_adapter(profile: LocalModelProfile):
-    """Create the pinned direct Qwen adapter for its one matching profile."""
-
-    if (
-        profile.adapter_id != FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID
-        or profile.model_id != FASTMAIL_TRIAGE_MODEL_ID
-        or profile.execution_model_id != FASTMAIL_TRIAGE_MODEL_ALIAS
-        or profile.base_url is not None
-    ):
-        raise LocalModelProfileError("local model profile is invalid")
-    return _create_fastmail_triage_llama_cpp_adapter()
-
-
 def create_hosted_openai_adapter(profile: LocalModelProfile) -> OpenAIClientAdapter:
     """Construct the host-owned adapter for a configured hosted profile."""
 
@@ -518,7 +487,6 @@ def _validate_profile_contract(
     if adapter_id in {
         "strict-local-adapter-v1",
         "apple-foundation-models-adapter-v1",
-        FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
         PREPARED_TRANSFORMERS_ADAPTER_ID,
     }:
         if profile_requirement not in {
@@ -549,7 +517,6 @@ def _validate_loaded_profile_source(
         _validate_loopback_base_url(base_url)
     elif adapter_id in {
         "apple-foundation-models-adapter-v1",
-        FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
         PREPARED_TRANSFORMERS_ADAPTER_ID,
     }:
         if base_url is not None:
@@ -575,7 +542,6 @@ def _runner_id_for_adapter(adapter_id: object) -> str:
     return {
         "strict-local-adapter-v1": "local-openai-endpoint-v1",
         "apple-foundation-models-adapter-v1": "apple-foundation-models-v1",
-        FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID: "llama-cpp-v1",
         PREPARED_TRANSFORMERS_ADAPTER_ID: PREPARED_TRANSFORMERS_RUNNER_ID,
         "dar-pattern:transformers-causal-lm-v1": "transformers-generate-v1",
         "dar-pattern:transformers-causal-lm-peft-v1": "transformers-generate-v1",

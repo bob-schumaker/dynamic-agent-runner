@@ -1,9 +1,9 @@
 # Host Model Adapter Composition Tasks
 
-Status: Core composition implemented and validated through T4. A generic
-Fastmail successor is finalized and passes package integrity checks. Its
-host-runtime acceptance and legacy identity-branch removal remain open under
-T3.3; the prior v5 host-runtime acceptance is recorded under T010b4.
+Status: Core composition implemented and validated through T4. The generic
+Fastmail successor passed host-runtime acceptance; T3.3 removed the legacy
+Fastmail identity profile and adapter selection path. The prior v5 acceptance
+is recorded under T010b4.
 
 Implementation is test-first. Add focused fake-only tests, observe RED, then
 implement and rerun them before continuing to the next task.
@@ -65,7 +65,7 @@ implement and rerun them before continuing to the next task.
   and PEFT recipes; the image path remains covered. The focused runtime/host
   suite and full DAR suite pass; end-to-end package invocation is recorded in
   T4.2 below.
-- [ ] T3.3 Remove the Fastmail model-ID/adapter-ID selection branch only after
+- [x] T3.3 Remove the Fastmail model-ID/adapter-ID selection branch only after
   its generic llama.cpp pattern passes installed-wheel invocation tests.
   Generic DAR recipe/profile derivation, host adapter construction, and
   matching/foreign-store package invocation pass source-tree integration tests
@@ -74,10 +74,14 @@ implement and rerun them before continuing to the next task.
   against the installed DAR 0.1.21 validation wheel. The examples repository
   now contains the DAR-authoring-finalized v6 successor, which pins DAR 0.1.21
   and binds the generic llama.cpp capability; its package and offline
-  acceptance tests pass. The generic installed-wheel precondition is
-  satisfied, but the v6 package has not yet passed host-runtime acceptance.
-  Keep the legacy branch until that compatible successor passes host-runtime
-  acceptance, then remove it without changing accepted v4 or v5 packages.
+  acceptance tests pass. On 2026-11-30, the finalized v6 package completed a
+  bounded read-only host-runtime invocation through an explicitly registered
+  examples-owned semantic MCP binding; the redacted receipt was completed with
+  only the `message` output field. After acceptance, removed DAR's Fastmail
+  profile constructor, adapter-ID selection, dedicated model module, and
+  `configure-fastmail-triage-llama-cpp` command. Accepted v4/v5 package bytes
+  were unchanged. Focused source and installed-wheel checks are recorded in
+  repository-split validation.
 - [x] T3.4 Preserve exact receiver execution binding, fail-closed registry
   selection, generation limits, lifecycle, tracing, and normalized results.
   The installed DAR wheel passes focused execution-binding, runner, local-model

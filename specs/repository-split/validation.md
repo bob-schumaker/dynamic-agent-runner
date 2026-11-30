@@ -993,3 +993,18 @@ T010b4. The v6 generic successor has not yet passed host-runtime acceptance,
 so T3.3's Fastmail identity-dispatch removal remains open. No mailbox run was
 performed for v6 in this slice. The examples commit is `59c6637`; the group
 workspace pointer update is `ad39819`.
+
+### 2026-11-30 v6 host acceptance and T3.3 closure
+
+The finalized v6 successor completed a bounded read-only host-runtime run with
+the examples-owned `SemanticMCPToolBinding` registered explicitly. DAR
+revalidated the reviewed `search_email` binding; the run completed with only
+the normalized `message` output field exposed. No mailbox content was copied
+into this receipt. This satisfies T3.3's accepted-package runtime gate.
+
+After that acceptance, DAR removed its Fastmail model profile constructor,
+model/adapter identity selection branch, direct-model module, and dedicated
+`configure-fastmail-triage-llama-cpp` CLI command. Accepted v4/v5 package bytes
+were not changed. Source-focused host/profile/CLI and semantic-binding checks
+passed (72 tests); the refreshed group-installed DAR wheel passed 38 focused
+profile/CLI/generic-GGUF tests. Ruff, pre-commit, and `git diff --check` passed.

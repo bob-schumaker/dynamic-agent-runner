@@ -450,8 +450,10 @@ is complete, with final packaging afterward.
       On 2026-11-30, a generic v6 successor was also authored and finalized
       through DAR host commands in examples commit `59c6637`; its package and
       focused offline acceptance checks pass, and it pins the compatible DAR
-      0.1.21 runtime. The v6 package has not yet been run through the host
-      runtime; T3.3 remains open pending that acceptance and branch removal.
+      0.1.21 runtime. The v6 package then completed one bounded host-runtime
+      invocation through the examples-owned semantic binding. T3.3 records the
+      redacted acceptance and removal of DAR's Fastmail model-ID/adapter-ID
+      selection branch; accepted v4/v5 package bytes are unchanged.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-004, FR-005.
   - Plan: M3; Verification Strategy.
