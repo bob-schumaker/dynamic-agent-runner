@@ -1,9 +1,9 @@
 # Host Semantic MCP Bindings Tasks
 
-Status: DAR contract implemented and fake-only validation complete. Fastmail
-compatibility fallback removal and migration-record closure remain gated on
-accepted-package host-runtime acceptance. M1 approval is recorded in
-`specs/repository-split/decision-log.md`.
+Status: DAR contract implemented and fake-only validation complete. The
+examples-owned generic Fastmail binding passed accepted-package host-runtime
+acceptance; the obsolete DAR Fastmail constructor is removed. M1 approval is
+recorded in `specs/repository-split/decision-log.md`.
 
 ## M1 — Contract approval
 
@@ -42,11 +42,12 @@ accepted-package host-runtime acceptance. M1 approval is recorded in
   profile. The runner-level fake test proves host registration selects the
   generic binding path without relying on Fastmail identity. The compatibility
   fallback remains until M2.4b.
-- [ ] M2.4b Remove the obsolete Fastmail-specific DAR constructor after the
+- [x] M2.4b Remove the obsolete Fastmail-specific DAR constructor after the
   accepted-package successor passes generic host-runtime acceptance
-  (T010b4). The examples-owned offline suite passed under M3.2/T012c, but the
-  accepted v4 package still requires DAR 0.2.1 and its compatible successor has
-  not been finalized; retain the constructor until that gate passes.
+  (T010b4). The generic v6 successor completed one bounded read-only run using
+  the examples-owned semantic binding. DAR's `fastmail_triage.py` constructor
+  and tests are removed; generic host binding tests continue to cover the
+  capability boundary. The accepted v4/v5 package bytes are unchanged.
 
 ## M3 — Split acceptance
 
@@ -67,6 +68,6 @@ accepted-package host-runtime acceptance. M1 approval is recorded in
 - [x] M3.3 Update the repository-split inventory, migration history, and
   decision/validation records; transfer is complete. Current workspace and
   compatibility evidence is recorded in `specs/repository-split/validation.md`
-  (2026-11-29) and the T010b/T012 task notes. No new decision was needed;
-  accepted-package runtime and legacy-fallback closure remain open under
-  M2.4b/T010b4.
+  (2026-11-30) and the T010b/T012 task notes. T010b4 acceptance closed the
+  generic host-runtime gate; M2.4b then removed DAR's legacy constructor and
+  tests. The repository-split inventory now reflects those removals.

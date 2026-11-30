@@ -1004,7 +1004,10 @@ into this receipt. This satisfies T3.3's accepted-package runtime gate.
 
 After that acceptance, DAR removed its Fastmail model profile constructor,
 model/adapter identity selection branch, direct-model module, and dedicated
-`configure-fastmail-triage-llama-cpp` CLI command. Accepted v4/v5 package bytes
-were not changed. Source-focused host/profile/CLI and semantic-binding checks
-passed (72 tests); the refreshed group-installed DAR wheel passed 38 focused
-profile/CLI/generic-GGUF tests. Ruff, pre-commit, and `git diff --check` passed.
+`configure-fastmail-triage-llama-cpp` CLI command. The M2.4b follow-up removed
+the obsolete DAR Fastmail semantic constructor and its tests. Accepted v4/v5
+package bytes were not changed. Source-focused host/profile/CLI and semantic
+binding checks passed (72 tests), followed by 90 focused MCP/runner/generic
+GGUF tests after constructor removal. The refreshed group-installed DAR wheel
+passed 38 focused profile/CLI/generic-GGUF tests after T3.3 and 89 MCP/runner
+tests after M2.4b. Ruff, pre-commit, and `git diff --check` passed.
