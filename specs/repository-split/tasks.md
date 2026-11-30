@@ -409,6 +409,14 @@ is complete, with final packaging afterward.
       includes the runner's `llamacpp` extra for the host profile. Resume with
       the same bounded, read-only `search_email` acceptance after that
       connection is available.
+      Evidence (2026-11-29): a fresh same-profile connection with the same
+      read-only scope was created, and discovered OAuth was started without
+      reusing the prior client registration. The authorization process remains
+      pending its loopback callback; the browser-control service cannot inspect
+      the open browser. No new credential or MCP surface has been verified.
+      A system-trusted TLS handshake succeeds, but its current peer identity
+      differs from the saved local pin. No local pin, host attachment, package
+      binding, workflow registration, or mailbox state was changed.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-004, FR-005.
   - Plan: M3; Verification Strategy.

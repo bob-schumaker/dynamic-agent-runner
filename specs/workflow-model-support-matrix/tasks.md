@@ -504,7 +504,7 @@ and recorded one redacted live read-only receipt.
     tests/test_dar_authoring_host.py tests/test_dar_authoring_cli.py -q`
     (66 passed), focused Ruff, and `git diff --check`.
 
-- [x] WMS5.6 [manual gate] Reconcile a detected configured MCP peer-certificate
+- [ ] WMS5.6 [manual gate] Reconcile a detected configured MCP peer-certificate
   pin drift before WMS5.4 revalidates the reviewed surface.
   - Spec: FR-006, FR-012, AC-010, AC-011.
   - Depends on: WMS5.5, WMS5.7, and explicit owner authorization for the local
@@ -529,6 +529,10 @@ and recorded one redacted live read-only receipt.
     `refresh-registration` initialized the pinned client successfully, made no
     model or Fastmail tool call, then failed closed because the prior reviewed
     surface snapshot belongs to the retired connection.
+  - Evidence (2026-11-29): a system-trusted TLS handshake succeeded, but the
+    current peer identity did not match the owner-local pin. No authenticated
+    MCP initialization or local attachment update has completed in this retry.
+    The fresh OAuth flow is pending a loopback callback.
 
 - [x] WMS5.7 [manual gate] Recreate the Fastmail MCP connection and OAuth
   authentication for the active configured host profile before completing WMS5.6.
