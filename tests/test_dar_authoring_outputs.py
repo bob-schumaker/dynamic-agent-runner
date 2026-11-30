@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import stat
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -50,9 +51,49 @@ def test_creates_an_opaque_output_and_atomically_writes_only_relative_files(
     assert written.relative_path == "skill-bundle/answer.md"
     assert written.byte_count == len("answer the document")
     assert len(written.content_hash) == 64
+    assert written.executable is False
     assert (output_root / "document-helper" / "skill-bundle" / "answer.md").read_text(
         encoding="utf-8"
     ) == "answer the document"
+    assert (
+        stat.S_IMODE(
+            (output_root / "document-helper" / "skill-bundle" / "answer.md")
+            .stat()
+            .st_mode
+        )
+        == 0o600
+    )
+
+
+def test_writes_an_executable_tool_asset_when_requested(tmp_path: Path) -> None:
+    service, output_root = _service(tmp_path)
+    output = service.create(package_name="document-helper", now=NOW)
+
+    written = service.write_file(
+        output_id=output.output_id,
+        relative_path="tools/normalize_report",
+        content="#!/usr/bin/env python3\n",
+        executable=True,
+        now=NOW,
+    )
+
+    asset = output_root / "document-helper" / "tools" / "normalize_report"
+    assert written.executable is True
+    assert stat.S_IMODE(asset.stat().st_mode) == 0o700
+
+
+def test_executable_authored_files_must_be_under_tools(tmp_path: Path) -> None:
+    service, _output_root = _service(tmp_path)
+    output = service.create(package_name="document-helper", now=NOW)
+
+    with pytest.raises(AuthoringOutputError, match="executable asset path is invalid"):
+        service.write_file(
+            output_id=output.output_id,
+            relative_path="agent-runtime.yaml",
+            content="not an executable asset",
+            executable=True,
+            now=NOW,
+        )
 
 
 @pytest.mark.parametrize("relative_path", ("../escape.txt", "/escape.txt", ".hidden"))

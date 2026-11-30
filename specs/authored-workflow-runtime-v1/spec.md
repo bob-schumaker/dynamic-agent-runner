@@ -308,8 +308,9 @@ dar-package project-authoring-materials --material-set-id <opaque-id>
 dar-package create-authored-package --package-name <user-requested-name>
   -> opaque authoring_output_id and configured-root package name
 dar-package write-authored-package-file --authoring-output-id <opaque-id>
-  --relative-path <package-relative-path> --content-stdin
-  -> atomic contained write receipt: relative path, hash, byte count
+  --relative-path <package-relative-path> --content-stdin [--executable]
+  -> atomic contained write receipt: relative path, hash, byte count, and
+     executable flag
 dar-package finalize-authored-package --authoring-output-id <opaque-id>
   --material-set-id <opaque-id>
   -> deterministic manifest plus redacted package/descriptor validation result
@@ -322,6 +323,9 @@ and must not appear in published skill instructions.
 
 `issue-authoring-materials` is human-only and accepts only the selected-file
 manifest above. It does not accept raw content or a skill-provided local path.
+Authored files are non-executable by default. `--executable` is valid only for
+package-local assets beneath `tools/` that the package declares as executable
+local tools.
 `project-authoring-materials` may emit selected content because authoring needs
 it, but has explicit member and total-byte limits and emits no receipt containing
 that content. Every other command emits exactly one redacted JSON receipt or

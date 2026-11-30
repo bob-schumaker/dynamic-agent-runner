@@ -1228,9 +1228,10 @@ class LocalWorkflowHost:
         prepared_transformers: (
             tuple[LocalModelPreparationService, PreparedArtifactSet] | None
         ) = None
-        if profile.runner_id in {"transformers-peft-v1", "transformers-generate-v1"} or (
-            profile.adapter_id == "dar-pattern:llama-cpp-single-gguf-v1"
-        ):
+        if profile.runner_id in {
+            "transformers-peft-v1",
+            "transformers-generate-v1",
+        } or (profile.adapter_id == "dar-pattern:llama-cpp-single-gguf-v1"):
             prepared_transformers = _prepared_transformers_service(
                 root=root, profile=profile
             )
@@ -1774,6 +1775,7 @@ class LocalWorkflowHost:
         output_id: str,
         relative_path: str,
         content: str,
+        executable: bool = False,
         now: datetime,
     ) -> AuthoredFileReceipt:
         """Atomically write one file in an opaque authored-package directory."""
@@ -1782,6 +1784,7 @@ class LocalWorkflowHost:
             output_id=output_id,
             relative_path=relative_path,
             content=content,
+            executable=executable,
             now=now,
         )
 

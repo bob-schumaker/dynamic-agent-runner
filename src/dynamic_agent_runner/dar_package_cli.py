@@ -369,6 +369,7 @@ def _parse_authoring(arguments: Sequence[str]) -> argparse.Namespace:
     write.add_argument("--authoring-output-id", required=True)
     write.add_argument("--relative-path", required=True)
     write.add_argument("--content-stdin", action="store_true")
+    write.add_argument("--executable", action="store_true")
     finalize = subparsers.add_parser("finalize-authored-package", add_help=False)
     finalize.add_argument("--authoring-output-id", required=True)
     finalize.add_argument("--material-set-id", required=True)
@@ -414,11 +415,13 @@ def _authoring_result(
             output_id=args.authoring_output_id,
             relative_path=args.relative_path,
             content=stdin.read(),
+            executable=args.executable,
             now=now,
         )
         return {
             "byte_count": written.byte_count,
             "content_hash": written.content_hash,
+            "executable": written.executable,
             "format_version": 1,
             "relative_path": written.relative_path,
             "status": "written",
