@@ -372,9 +372,10 @@ is complete, with final packaging afterward.
       DAR pattern validates it, with ambiguity still rejected when omitted.
       Core composition and installed-wheel verification are complete; see T3/T4
       in `specs/host-model-adapter-composition/tasks.md`. The generic GGUF
-      installed-wheel invocation passed, and T3.3 remains open only for the
-      Fastmail-compatible successor package acceptance and subsequent legacy
-      branch removal. Fastmail compatibility gates remain under T010b4.
+      installed-wheel invocation passed. The legacy Fastmail terminal
+      normalization branch was removed after the successor declared its
+      processor (runner commit `1f12ed94`); T3.3 remains open for successor
+      package host-runtime acceptance under T010b4.
     - [x] T010b3 [examples acceptance] Run Fastmail's offline acceptance cases
       against the approved local DAR contracts and locally built examples wheel.
       The accepted v4 package bytes are recovered and verified; its descriptor
@@ -390,12 +391,24 @@ is complete, with final packaging afterward.
       successor package through the authorized DAR authoring and host-runtime
       paths, then pass installation with compatible declared dependency
       metadata. The report normalizer must be included as a DAR terminal
-      processor. Keep accepted v4 immutable. The group Poetry environment now
-      provides `dar-package`, but this remains blocked until a human-selected
-      authoring manifest is issued by the host and the exact Qwen GGUF is
-      available in the configured cache. No model download, internal-authoring
-      bypass, alternate model, or accepted package rewrite is authorized by
-      this task.
+      processor. Keep accepted v4 immutable. On 2026-11-29, the owner approved
+      the four-file host-issued authoring manifest and exact pinned Qwen GGUF.
+      DAR issued the manifest and authored and finalized the successor package
+      `fastmail-inbox-triage-qwen-v5` through its host commands, then previewed
+      its five-file digest.
+      The package is committed in examples as `bff3368`; its descriptor pins
+      DAR 0.1.21, stays within the examples dependency range, and declares the
+      executable report normalizer as its terminal processor. The group Poetry
+      environment resolves the local runner/examples projects, and the focused
+      package tests pass. The exact GGUF is now cached at the approved revision
+      with SHA-256 `626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d`.
+      Accepted v4 remains unchanged. Host-runtime acceptance is still open:
+      DAR tool discovery reports that the configured MCP connection is
+      unavailable, so no surface review, package binding/registration, or
+      Fastmail invocation has been performed. The group Poetry project now
+      includes the runner's `llamacpp` extra for the host profile. Resume with
+      the same bounded, read-only `search_email` acceptance after that
+      connection is available.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-004, FR-005.
   - Plan: M3; Verification Strategy.
@@ -478,11 +491,13 @@ is complete, with final packaging afterward.
     The report normalizer is an examples-owned executable asset that emits the
     existing DAR terminal-processor envelope. The pinned Qwen GGUF was checked
     by exact repository, filename, and revision in DAR's configured Hugging
-    Face cache and is not cached. The Hub source now accepts an optional
+    Face cache; the exact pinned file was downloaded and its SHA-256 verified
+    on 2026-11-29. The Hub source now accepts an optional
     filename and the generic GGUF pattern verifies it against repository
     metadata; ambiguity still fails closed when omitted. This resolves the
-    source-choice contract for successor authoring. No model download was
-    attempted.
+    source-choice contract for successor authoring. The successor package is
+    host-authored and committed; T010b4 remains open for live host-runtime
+    acceptance because the configured Fastmail MCP connection is unavailable.
   - Owner: examples repository maintainer.
   - Spec: FR-002, FR-005; Fastmail v4 remains read-only and bounded.
   - Plan: M3; Affected Areas; Migration and Rollback.
