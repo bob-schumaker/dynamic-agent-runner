@@ -54,12 +54,6 @@ from dynamic_agent_runner.workflow_host.model_execution_binding import (
     ModelExecutionBindingError,
     ModelRunnerRegistry,
 )
-from dynamic_agent_runner.workflow_host.fastmail_triage import (
-    FastmailTriageBindingError,
-    create_fastmail_triage_search_binding,
-    default_fastmail_triage_query,
-    project_fastmail_triage_result,
-)
 from dynamic_agent_runner.workflow_host.mcp_binding import (
     MCPWorkflowCapabilityBindingControlPlane,
 )
@@ -114,7 +108,6 @@ from dynamic_agent_runner.workflow_host.workspace_ingress import (
     OpaqueBinaryArtifactReference,
 )
 from dynamic_agent_runner.workflow_host.profiles import (
-    FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
     InstallationIdentityProvider,
     LocalModelProfile,
 )
@@ -485,7 +478,6 @@ class WorkflowRunner:
                 output = _terminal_output(
                     processed_result,
                     terminal_output_contract,
-                    adapter_id=self._configured_profile.adapter_id,
                 )
                 self._validate_terminal_output(
                     policy=policy, package_root=Path(package_root), output=output
@@ -1366,22 +1358,6 @@ class WorkflowRunner:
                             max_response_bytes=self._mcp_max_response_bytes,
                         )
                     )
-                elif (
-                    self._configured_profile.adapter_id
-                    == FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID
-                ):
-                    bindings.append(
-                        create_fastmail_triage_search_binding(
-                            policy=policy,
-                            binding_id=registration.mcp_binding_id,
-                            binding_control=self._mcp_bindings,
-                            client=self._mcp_client,
-                            surfaces=self._mcp_surfaces,
-                            query_builder=default_fastmail_triage_query,
-                            result_projector=project_fastmail_triage_result,
-                            now=lambda: now,
-                        )
-                    )
                 else:
                     bindings.extend(
                         create_read_only_mcp_tool_bindings(
@@ -1443,7 +1419,6 @@ class WorkflowRunner:
             return bindings
         except (
             AuthorizedToolBindingError,
-            FastmailTriageBindingError,
             MCPToolBindingError,
         ) as error:
             raise RunDarWorkflowError(
@@ -1544,8 +1519,6 @@ def _render_prompt(prompt: str, additional_context: str) -> str:
 def _terminal_output(
     value: object,
     contract: Mapping[str, Any],
-    *,
-    adapter_id: str,
 ) -> dict[str, object]:
     if not isinstance(value, str) or not value:
         raise RunDarWorkflowError("workflow terminal output is not a message")
@@ -1759,9 +1732,7 @@ def _terminal_processor_diagnostic(
         original = _diagnostic_bytes(payload.get("original_base64"))
         admitted_value = payload.get("admitted_base64")
         admitted = (
-            _diagnostic_bytes(admitted_value)
-            if admitted_value is not None
-            else None
+            _diagnostic_bytes(admitted_value) if admitted_value is not None else None
         )
         if original_digest != _digest_bytes(original) or (
             admitted is not None and admitted_digest != _digest_bytes(admitted)

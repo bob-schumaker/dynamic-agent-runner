@@ -72,9 +72,6 @@ from dynamic_agent_runner.workflow_host.preparation import (
     WorkflowInvocationPreparationService,
 )  # noqa: E402
 from dynamic_agent_runner.workflow_host.profiles import LocalModelProfileControlPlane  # noqa: E402
-from dynamic_agent_runner.workflow_host.profiles import (  # noqa: E402
-    FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
-)
 from dynamic_agent_runner.workflow_host.model_execution_binding import (  # noqa: E402
     ModelExecutionBinding,
     ModelRunnerProvider,
@@ -3502,7 +3499,7 @@ def test_runner_rejects_terminal_output_that_misses_registered_contract_field(
     assert runner.traces()[-1].status == "failed"
 
 
-def test_fastmail_terminal_output_passes_report_to_declared_processor() -> None:
+def test_terminal_output_passes_report_to_declared_processor() -> None:
     report = json.dumps(
         {
             "status": "complete",
@@ -3527,7 +3524,6 @@ def test_fastmail_terminal_output_passes_report_to_declared_processor() -> None:
     output = workflow_runner_module._terminal_output(
         report,
         {"required_fields": ["message"]},
-        adapter_id=FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
     )
 
     assert output == {"message": report}
