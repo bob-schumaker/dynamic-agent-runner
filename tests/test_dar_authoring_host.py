@@ -28,6 +28,7 @@ from dynamic_agent_runner.workflow_host.host import (  # noqa: E402
     attach_mcp_client,
     configure_apple_local_host,
     configure_hosted_openai_host,
+    configure_fastmail_triage_llama_cpp_host,
     configure_mcp_api_token,
     create_mcp_connection,
     configure_local_host,
@@ -735,6 +736,22 @@ def test_local_host_open_supplies_the_trusted_local_tool_executor(
     host = LocalWorkflowHost.open(tmp_path / "state")
 
     assert host._runner.local_tool_execution_available
+
+
+def test_fastmail_llama_cpp_host_opens_without_transformers_binding(
+    tmp_path: Path,
+) -> None:
+    state_root = tmp_path / "state"
+    package_root = tmp_path / "packages"
+    package_root.mkdir()
+    configure_fastmail_triage_llama_cpp_host(
+        root=state_root,
+        package_root=package_root,
+    )
+
+    host = LocalWorkflowHost.open(state_root)
+
+    assert host._profile.adapter_id == "fastmail-triage-llama-cpp-adapter-v1"
 
 
 def test_local_host_open_installs_semantic_mcp_bindings(tmp_path: Path) -> None:

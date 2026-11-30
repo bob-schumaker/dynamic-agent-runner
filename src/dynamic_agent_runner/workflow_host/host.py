@@ -1228,11 +1228,9 @@ class LocalWorkflowHost:
         prepared_transformers: (
             tuple[LocalModelPreparationService, PreparedArtifactSet] | None
         ) = None
-        if profile.runner_id in {
-            "transformers-peft-v1",
-            "transformers-generate-v1",
-            "llama-cpp-v1",
-        }:
+        if profile.runner_id in {"transformers-peft-v1", "transformers-generate-v1"} or (
+            profile.adapter_id == "dar-pattern:llama-cpp-single-gguf-v1"
+        ):
             prepared_transformers = _prepared_transformers_service(
                 root=root, profile=profile
             )
