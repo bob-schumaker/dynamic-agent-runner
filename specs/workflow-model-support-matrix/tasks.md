@@ -504,7 +504,7 @@ and recorded one redacted live read-only receipt.
     tests/test_dar_authoring_host.py tests/test_dar_authoring_cli.py -q`
     (66 passed), focused Ruff, and `git diff --check`.
 
-- [ ] WMS5.6 [manual gate] Reconcile a detected configured MCP peer-certificate
+- [x] WMS5.6 [manual gate] Reconcile a detected configured MCP peer-certificate
   pin drift before WMS5.4 revalidates the reviewed surface.
   - Spec: FR-006, FR-012, AC-010, AC-011.
   - Depends on: WMS5.5, WMS5.7, and explicit owner authorization for the local
@@ -534,8 +534,14 @@ and recorded one redacted live read-only receipt.
     MCP initialization or local attachment update has completed in this retry.
     The fresh OAuth flow returned `authorization_required` without a loopback
     callback.
+  - Evidence (2026-11-30): after explicit owner approval, authenticated
+    initialization succeeded using the system-trusted peer identity; only then
+    was the active host attachment updated with that identity and the fresh
+    profile-bound read-only connection. Normal configured tool discovery then
+    succeeded. No model load, registration refresh, or Fastmail tool dispatch
+    occurred.
 
-- [ ] WMS5.7 [manual gate] Recreate the Fastmail MCP connection and OAuth
+- [x] WMS5.7 [manual gate] Recreate the Fastmail MCP connection and OAuth
   authentication for the active configured host profile before completing WMS5.6.
   - Spec: FR-006, FR-012, AC-010, AC-011.
   - Depends on: explicit owner authorization for a browser-based OAuth
@@ -563,7 +569,9 @@ and recorded one redacted live read-only receipt.
     contacts, and calendars was selected; write, delete, and send permissions
     remained off. Consent completed, and an authenticated MCP initialization
     passed using the system-trusted peer identity. The owner-local host
-    attachment and saved pin remain unchanged pending explicit approval.
+    attachment now uses that connection and pin; normal configured discovery
+    also succeeded. No endpoint, scope, identifier, fingerprint, credential,
+    browser URL, mailbox content, model, or Fastmail tool result was recorded.
 
 - [x] WMS5.8 [tests, implementation] Permit an explicit fresh reviewed MCP
       surface snapshot when refreshing a saved registration after connection
