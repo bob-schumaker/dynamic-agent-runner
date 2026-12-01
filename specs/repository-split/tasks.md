@@ -694,7 +694,7 @@ is complete, with final packaging afterward.
     declared `>=0.1.29` range; portable lock/index resolution is deferred to
     T005b-index and final package compatibility to T018/T019.
 
-- [ ] T016 [implementation] Rewrite `dynamic-agent-examples` for canonical
+- [x] T016 [implementation] Rewrite `dynamic-agent-examples` for canonical
   ownership after base-split acceptance.
   - Owner: examples repository maintainer.
   - Spec: FR-001, FR-002, FR-004, FR-006.
@@ -709,13 +709,19 @@ is complete, with final packaging afterward.
     relative dependency; run examples tests, Ruff, docs, scripts' offline
     checks, and the shared scaffold checker. Defer declared-index/lock
     verification to T005b-index.
-  - Evidence: workflow references resolve from the examples package, adapter
-    use is optional and versioned, no task-specific branch remains a DAR
-    dependency, and no duplicate DAR implementation is carried. Confirm the
-    minimum DAR version against every imported public module: the current
-    `>=0.1.21` declaration is unverified because the `0.1.21` source tag lacks
-    multiple modules imported by the examples package. Use local DAR wheels
-    until final compatibility/distribution verification.
+  - Evidence (2026-11-30): examples package, offline workflow checks, and
+    support-probe entry point resolve from the examples wheel; no sibling
+    `PYTHONPATH` or relative dependency is required. CI builds and installs
+    DAR and adapter validation wheels beside the examples wheel. The installed
+    examples wheel passed 63 tests with one operator-gated skip, Ruff, staging
+    scaffold validation, and warning-clean Sphinx. Historical support docs
+    now point to v6 acceptance and T3.3 closure. The tag audit found that DAR
+    tags 0.1.21, 0.1.28, and 0.1.29 lack multiple imported host modules, so no
+    checked released tag currently establishes a valid lower bound. Metadata
+    still declares `>=0.1.21,<0.2.0` provisionally; T017 must align it with the
+    first versioned DAR release containing the required contracts. Local
+    source wheels remain the M5 validation basis; declared-index resolution is
+    deferred to T005b-index.
 
 - [ ] T017 [implementation] Reconcile cross-repository public names, versions,
   links, and release/migration records.

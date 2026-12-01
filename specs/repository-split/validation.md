@@ -1121,3 +1121,22 @@ declared-index lock and published compatibility checks remain assigned to
 T005b-index and T018/T019. `poetry check --lock` was also run and fails because
 the existing lock resolves DAR 0.1.28 while adapter metadata requires
 `>=0.1.29,<0.2.0`; no lockfile was fabricated without the compatible package.
+
+### 2026-11-30 T016 examples canonical ownership
+
+The examples 0.1.0 wheel was built, force-installed, and imported from
+`site-packages` beside the current local DAR wheel. The full suite passed 63
+tests with one operator-gated skip. Ruff, the staging scaffold checker,
+generated docs, warning-clean Sphinx, and `git diff --check` passed. CI now
+builds DAR and adapter validation wheels from their active branches and
+installs them beside the examples wheel; YAML and command structure were
+checked locally. No remote CI run was triggered.
+
+The source-tag audit checked the host modules imported by examples against DAR
+tags 0.1.21, 0.1.28, and 0.1.29. The tags lack multiple required modules, so
+they cannot establish the examples' minimum runtime version. The examples
+metadata still declares `>=0.1.21,<0.2.0` as a provisional development range;
+T017 must set the first DAR version containing the full contract surface. All
+workflow-specific implementations, tests, and evidence remain examples-owned;
+DAR supplies the generic host contracts. Declared-index lock resolution stays
+deferred under T005b-index.
