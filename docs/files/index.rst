@@ -18,6 +18,7 @@ manifest, registry, and operations pages for deeper integration details.
    react-tool-workflow
    python-api
    integration-recipes
+   model-adapter-contracts
    cli
    tool-registry
    runtime-policies

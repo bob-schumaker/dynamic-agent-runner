@@ -2,15 +2,15 @@
 
 ## Status and traceability
 
-- Status: Discovery/design in progress; D1.1–D1.2 complete, provisional ADP-M2
-  mapping and D1.3 review next (2026-12-01)
+- Status: DAR-M1 through DAR-M4 complete; DAR-M5 packaging in progress
+  (IMPL-DAR-010, 2026-12-01)
 - Spec: [`spec.md`](spec.md)
 - Discovery: [`discovery.md`](discovery.md)
 - Coordinated consumer plan:
   [`lfm3-family-adapter plan`](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/plan.md)
 - Approved discovery/design tasks: [`tasks.md`](tasks.md), 2026-12-01.
-- Proposed implementation tasks: [`implementation-tasks.md`](implementation-tasks.md);
-  awaiting user approval.
+- Approved implementation tasks: [`implementation-tasks.md`](implementation-tasks.md),
+  approved 2026-12-01.
 - Planning approval recorded: 2026-12-01
 
 ## Outcome
@@ -562,15 +562,13 @@ does not weaken the generic DAR contract.
 
 ## Plan approval gate
 
-The user confirmed the revised DAR spec AC-008 and approved this plan together
-with the sibling adapter plan on 2026-12-01. This approval permits creation of
-discovery/design tasks only: DAR-M1 and ADP-M1, followed by the provisional
-ADP-M2 mapping after DAR-M1. It does not authorize source implementation. After
-those tasks, reconcile any evidence-driven spec or plan changes and obtain
-explicit approval of the implementation task list before DAR-M2 or any source
-changes begin. The final ADP-M2 mapping and immutable DAR artifact remain hard
-completion/consumer gates. External release publication requires separate
-explicit authorization.
+The user confirmed revised AC-008, approved the plans, and later approved both
+implementation task lists on 2026-12-01. DAR-M1 and the provisional six-profile
+ADP-M2 mapping are complete; implementation is authorized under the approved
+task list. IMPL-DAR-001–005 are complete and DAR-M2 exits; IMPL-DAR-006 is
+active. The final
+ADP-M2 mapping and immutable DAR artifact remain hard completion/consumer
+gates. External release publication requires separate explicit authorization.
 
 ## Review-to-readiness record — 2026-12-01
 
@@ -620,7 +618,11 @@ the design. Cross-repository documentary reconciliation confirmed both
 repositories' lifecycle wording and cross-links. Both maintainers prepared
 repository-owned [DAR implementation tasks](implementation-tasks.md) and
 [adapter implementation tasks](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/implementation-tasks.md)
-for user review; neither is approved or executed. All six profiles remain
-unresolved/unavailable pending host/runtime and media evidence. No feature
-requirements, modality scope, or acceptance criteria changed. Source
-implementation remains gated on separate task lists and user approval.
+for user review at that point. The user approved both implementation task
+lists on 2026-12-01. DAR-M2 is complete (IMPL-DAR-001–004); DAR-M3 and DAR-M4
+are complete (IMPL-DAR-005–008); API guidance and interoperability fixture
+are complete (IMPL-DAR-009). DAR-M5 packaging is active (IMPL-DAR-010), with
+the final six-profile consumer witness recorded in the adapter plan. All six
+profiles remain unresolved/unavailable pending host/runtime and media
+evidence. No feature requirements, modality scope, or acceptance criteria
+changed.

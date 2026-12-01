@@ -9,6 +9,27 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Protocol
 
+from dynamic_agent_runner.model_adapter_contracts import (
+    ModelAbstentionAnswer,
+    ModelAdapterDescriptor,
+    ModelAdapterIdentity,
+    ModelAdapterLimits,
+    ModelCapabilityProfile,
+    ModelCapabilityVariant,
+    ModelChoiceAnswer,
+    ModelDecisionQuestion,
+    ModelDecisionRequest as SharedDecisionRequest,
+    ModelDecisionResult as SharedDecisionResult,
+    ModelExecutionMode,
+    ModelInputPart,
+    ModelModality,
+    ModelOperation,
+    ModelOptionScore,
+    ModelScoreVectorAnswer,
+    validate_model_capability_request,
+    validate_model_decision_result,
+)
+
 
 class DecisionModelContractError(ValueError):
     """Raised when a decision request, profile, or adapter result is invalid."""
@@ -409,6 +430,169 @@ def validate_decision_result(
         raise DecisionModelContractError("result exceeds byte limit")
 
 
+def build_model_adapter_descriptor_from_decision_profile(
+    profile: DecisionModelProfile,
+    *,
+    permitted_uses: frozenset[DecisionModelUse] | None = None,
+) -> ModelAdapterDescriptor:
+    """Project a legacy decision profile into the shared capability relation."""
+
+    if not isinstance(profile, DecisionModelProfile):
+        raise DecisionModelContractError("decision profile is invalid")
+    variants = tuple(
+        ModelCapabilityVariant(
+            operation=ModelOperation.DECISION,
+            input_modalities=frozenset({ModelModality.JSON}),
+            output_mode=mode.value,
+            output_modalities=frozenset(),
+            limits=ModelAdapterLimits(
+                max_input_bytes=profile.max_input_bytes,
+                max_input_tokens=profile.max_input_tokens,
+                max_decision_questions=profile.max_questions,
+                max_options_per_question=profile.max_options_per_question,
+                max_result_bytes=profile.max_result_bytes,
+            ),
+            execution_modes=frozenset(
+                {ModelExecutionMode.SYNC, ModelExecutionMode.ASYNC}
+            ),
+            answer_kinds=frozenset(
+                {"abstention", "choice" if mode is DecisionMode.CHOICE else "score_vector"}
+            ),
+        )
+        for mode in sorted(profile.supported_modes, key=lambda item: item.value)
+    )
+    uses = permitted_uses or frozenset({DecisionModelUse.WORKFLOW_DECISION})
+    identity = profile.identity
+    return ModelAdapterDescriptor(
+        identity=ModelAdapterIdentity(
+            adapter_id=identity.adapter_id,
+            profile_id=identity.profile_id,
+            model_id=identity.model_id,
+            model_revision=identity.model_revision,
+            runtime_id=identity.runtime_id,
+        ),
+        profile=ModelCapabilityProfile(
+            permitted_uses=frozenset(use.value for use in uses), variants=variants
+        ),
+        materials=(),
+        contract_version="dar.model-adapter.v1",
+    )
+
+
+def project_legacy_decision_request(
+    request: DecisionModelRequest,
+    profile: DecisionModelProfile,
+    descriptor: ModelAdapterDescriptor,
+) -> SharedDecisionRequest:
+    """Map a validated legacy decision request without losing ordered fields."""
+
+    validate_decision_request(request, profile)
+    if not isinstance(descriptor, ModelAdapterDescriptor):
+        raise DecisionModelContractError("shared adapter descriptor is invalid")
+    if descriptor.identity != build_model_adapter_descriptor_from_decision_profile(
+        profile
+    ).identity:
+        raise DecisionModelContractError("shared adapter identity does not match profile")
+    try:
+        variant = validate_model_capability_request(
+            descriptor,
+            operation=ModelOperation.DECISION,
+            input_modalities={ModelModality.JSON},
+            output_mode=request.mode.value,
+        )
+    except ValueError as error:
+        raise DecisionModelContractError(
+            "shared adapter does not declare the requested decision mode"
+        ) from error
+
+    expected_kinds = {
+        "abstention",
+        "choice" if request.mode is DecisionMode.CHOICE else "score_vector",
+    }
+    if not expected_kinds <= variant.answer_kinds:
+        raise DecisionModelContractError(
+            "shared adapter does not declare the legacy answer contract"
+        )
+
+    question_specs = tuple(
+        ModelDecisionQuestion(
+            question_id=question.id,
+            text=question.text,
+            options=tuple((option.id, option.label) for option in question.options),
+            answer_kinds=frozenset(
+                {"abstention", "choice" if request.mode is DecisionMode.CHOICE else "score_vector"}
+            ),
+        )
+        for question in request.questions
+    )
+    context_text = _canonical_json(request.context, "request context").decode("utf-8")
+    host_limits = request.execution_limits
+    limits = ModelAdapterLimits(
+        max_input_bytes=host_limits.max_input_bytes if host_limits else None,
+        max_input_tokens=host_limits.max_input_tokens if host_limits else None,
+        max_decision_questions=host_limits.max_questions if host_limits else None,
+        max_options_per_question=(
+            host_limits.max_options_per_question if host_limits else None
+        ),
+        max_result_bytes=host_limits.max_result_bytes if host_limits else None,
+    )
+    return SharedDecisionRequest(
+        identity=descriptor.identity,
+        input_parts=(
+            ModelInputPart(
+                part_id="legacy-context",
+                kind="json",
+                json_value=request.context,
+                rendered_text=context_text,
+            ),
+        ),
+        questions=question_specs,
+        decision_id=request.decision_id,
+        mode=request.mode.value,
+        task_profile_id=request.task_profile_id,
+        input_tokens=request.input_tokens,
+        limits=limits,
+    )
+
+
+def project_legacy_decision_result(
+    result: DecisionModelResult,
+    request: DecisionModelRequest,
+    profile: DecisionModelProfile,
+    shared_request: SharedDecisionRequest,
+) -> SharedDecisionResult:
+    """Map validated choice, ordered scores, and abstention without inference."""
+
+    validate_decision_result(result, request, profile)
+    answers = []
+    for item in result.results:
+        if item.status == "abstained":
+            answers.append(ModelAbstentionAnswer(question_id=item.question_id))
+        elif item.choice is not None:
+            answers.append(
+                ModelChoiceAnswer(question_id=item.question_id, option_id=item.choice)
+            )
+        else:
+            answers.append(
+                ModelScoreVectorAnswer(
+                    question_id=item.question_id,
+                    scores=tuple(
+                        ModelOptionScore(option_id=score.option_id, value=score.value)
+                        for score in item.scores
+                    ),
+                    score_semantics=item.score_semantics.value,
+                    calibration_id=item.calibration_evidence,
+                )
+            )
+    shared_result = SharedDecisionResult(
+        identity=shared_request.identity,
+        question_ids=tuple(item.question_id for item in shared_request.questions),
+        answers=tuple(answers),
+    )
+    validate_model_decision_result(shared_request, shared_result)
+    return shared_result
+
+
 def _validate_id(value: object, label: str) -> None:
     if (
         not isinstance(value, str)
@@ -567,6 +751,9 @@ __all__ = [
     "DecisionOption",
     "DecisionQuestion",
     "DecisionScoreSemantics",
+    "build_model_adapter_descriptor_from_decision_profile",
+    "project_legacy_decision_request",
+    "project_legacy_decision_result",
     "validate_decision_request",
     "validate_decision_result",
 ]

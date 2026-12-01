@@ -22,6 +22,17 @@ from types import MappingProxyType
 from uuid import uuid4
 
 from dynamic_agent_runner.errors import ModelExecutionError
+from dynamic_agent_runner.model_adapter_contracts import (
+    ModelAdapterDescriptor,
+    ModelAdapterIdentity,
+    ModelAdapterLimits,
+    ModelCapabilityProfile,
+    ModelCapabilityVariant,
+    ModelExecutionMode,
+    ModelModality,
+    ModelOperation,
+    validate_model_capability_request,
+)
 from dynamic_agent_runner.openai_client import (
     ModelResponse,
     OpenAIModelRequest,
@@ -329,6 +340,45 @@ def build_external_adapter_descriptor(
     return ExternalModelAdapterDescriptor(**values)
 
 
+def project_external_adapter_descriptor(
+    descriptor: ExternalModelAdapterDescriptor,
+) -> ModelAdapterDescriptor:
+    """Project v1 text capabilities without changing its serialized identity."""
+
+    if not isinstance(descriptor, ExternalModelAdapterDescriptor):
+        raise ExternalAdapterValidationError("external adapter descriptor is invalid")
+    variant = ModelCapabilityVariant(
+        operation=ModelOperation.GENERATION,
+        input_modalities=frozenset({ModelModality.TEXT}),
+        output_mode="text",
+        output_modalities=frozenset({ModelModality.TEXT}),
+        limits=ModelAdapterLimits(
+            max_input_tokens=descriptor.limits.get("max_context_tokens"),
+            max_output_tokens=descriptor.limits.get("max_output_tokens"),
+        ),
+        output_formats=frozenset({"text/plain"}),
+        response_formats=frozenset(descriptor.response_formats),
+        capabilities=frozenset(descriptor.capabilities),
+        execution_modes=frozenset(
+            ModelExecutionMode(mode) for mode in descriptor.execution_modes
+        ),
+    )
+    return ModelAdapterDescriptor(
+        identity=ModelAdapterIdentity(
+            adapter_id=descriptor.adapter_id,
+            profile_id=f"{descriptor.protocol_id}:{descriptor.model_alias}",
+            model_id=descriptor.canonical_model_id,
+            model_revision=descriptor.protocol_version,
+            runtime_id=f"{descriptor.provider_id}:{descriptor.execution_location}",
+        ),
+        profile=ModelCapabilityProfile(
+            permitted_uses=frozenset({"workflow"}), variants=(variant,)
+        ),
+        materials=(),
+        contract_version=descriptor.protocol_version,
+    )
+
+
 class NativeExternalAdapter:
     """Small generic protocol boundary for a caller-owned native adapter."""
 
@@ -433,12 +483,21 @@ class ExternalModelAdapterFacade:
             )
         self._adapter = adapter
         self._descriptor = descriptor
+        self._model_adapter_descriptor = project_external_adapter_descriptor(
+            descriptor
+        )
         self._revoked = False
         self._dispatch_tokens: dict[str, _DispatchToken] = {}
 
     @property
     def descriptor(self) -> ExternalModelAdapterDescriptor:
         return self._descriptor
+
+    @property
+    def model_adapter_descriptor(self) -> ModelAdapterDescriptor:
+        """Return the additive shared-contract view of the unchanged v1 descriptor."""
+
+        return self._model_adapter_descriptor
 
     @property
     def models(self) -> tuple[str, ...]:
@@ -496,6 +555,17 @@ class ExternalModelAdapterFacade:
             raise ExternalAdapterValidationError(
                 "external adapter accepts text messages only"
             )
+        try:
+            validate_model_capability_request(
+                self._model_adapter_descriptor,
+                operation=ModelOperation.GENERATION,
+                input_modalities={ModelModality.TEXT},
+                output_mode="text",
+            )
+        except ValueError as error:
+            raise ExternalAdapterValidationError(
+                "external adapter capability is unsupported"
+            ) from error
         if any(
             request.extra.get(key)
             for key in ("stream", "streaming", "persistent_session", "native_callback")
