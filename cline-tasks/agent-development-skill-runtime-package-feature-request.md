@@ -36,7 +36,7 @@
 
 ## Repository Context
 
-- Current repo: `/Users/roschuma/Repos/roschuma/dynamic-agent-runner`
+- Current repo: `dynamic-agent-runner` (this repository)
 - Current branch at latest check: `develop`
 - Branch status at latest check: working tree had a pre-existing modified
   `memory-bank/notes/historical-user-prompts.txt`, untracked local analysis
@@ -272,7 +272,7 @@ Continue from this handoff in the agent-development skill repository. First chec
 upstream repository branch and working tree status, then read the latest
 `skills/agent-development-skill/references/agent-runtime-package.md`. Use this
 handoff as the feature-request summary and use
-`/Users/roschuma/Repos/roschuma/dynamic-agent-runner/cline-tasks/agent-runtime-package-simplification-analysis.md`
+`cline-tasks/agent-runtime-package-simplification-analysis.md`
 as supporting evidence. Update the upstream runtime-package reference to group
 manifest complexity into core executable fields, runtime policy, design metadata,
 and extension capability declarations. Preserve backward compatibility for

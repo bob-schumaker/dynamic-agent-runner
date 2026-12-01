@@ -7287,4 +7287,4 @@ von = ["torch", "transformers", "von-sdk"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13,<3.14.1 || >3.14.1,<3.15"
-content-hash = "013a40af752da3a438fe90d2e7458fdc10d669dd07d78124aec9c38c9e462a80"
+content-hash = "51d3225537fbe554f28e57944e01d2a5fd5a1bd0046374ec63a84179e43fceb8"

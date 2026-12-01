@@ -1134,9 +1134,31 @@ checked locally. No remote CI run was triggered.
 
 The source-tag audit checked the host modules imported by examples against DAR
 tags 0.1.21, 0.1.28, and 0.1.29. The tags lack multiple required modules, so
-they cannot establish the examples' minimum runtime version. The examples
-metadata still declares `>=0.1.21,<0.2.0` as a provisional development range;
-T017 must set the first DAR version containing the full contract surface. All
-workflow-specific implementations, tests, and evidence remain examples-owned;
-DAR supplies the generic host contracts. Declared-index lock resolution stays
-deferred under T005b-index.
+they do not establish a compatible released floor. T017 sets DAR 0.3.0 as the
+next minor release with the complete contract surface; its current-source
+wheel passed the examples suite. The examples dependency is now
+`>=0.3.0,<0.4.0`. All workflow-specific implementations, tests, and evidence
+remain examples-owned; DAR supplies the generic host contracts. Declared-index
+lock resolution stays deferred under T005b-index.
+
+### 2026-11-30 T017 cross-repository version and reference reconciliation
+
+The checked runner source tag 0.1.29 declares package version 0.2.1 and lacks
+several current host/adapter modules. T014's removals are breaking, so the
+runner source/package target is now 0.3.0. Adapters and examples remain package
+version 0.1.0 and both require DAR `>=0.3.0,<0.4.0`; examples' optional
+adapter extra remains `>=0.1.0,<0.2.0`. The accepted v4 package keeps its
+immutable 0.2.1 requirement; accepted v5/v6 bytes remain unchanged. No package
+was published.
+
+A current-source DAR 0.3.0 wheel and the built adapter/examples wheels were
+installed from `site-packages` in the shared Python 3.14 environment. The
+adapter suite passed 237 tests; examples passed 64. Both Ruff checks, both
+scaffold checks, adapter/examples warning-clean Sphinx builds, and the group
+`poetry check --lock` passed. `poetry install` resolved all three local path
+packages and selected DAR 0.3.0. Package metadata and CI workflow commands
+were inspected; no remote CI run was triggered. The standalone adapter lock
+still points to DAR 0.1.28 and cannot resolve the unpublished 0.3.0 artifact;
+examples has no portable lock. These declared-index checks remain under
+T005b-index. Canonical repository links match Git `origin`, and the two stale
+absolute checkout paths in the runner handoff are now repo-relative.

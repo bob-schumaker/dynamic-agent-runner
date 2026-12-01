@@ -1,5 +1,7 @@
 # dynamic-agent-runner
 
+Source repository: [bob-schumaker/dynamic-agent-runner](https://github.com/bob-schumaker/dynamic-agent-runner).
+
 `dynamic-agent-runner` is a Python library for running generated agent workflows
 from agent-development artifacts.
 

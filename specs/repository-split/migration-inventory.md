@@ -3,8 +3,8 @@
 # Repository Split Migration Inventory
 
 Status: T001–T004, T005a, T006, T007, T008a, T008b1, T008b2, T008c, T011,
-T013, T014a–T014d, T015–T016, and Fastmail report/package transfers are
-complete; T005b-index and T017 onward remain open.
+T013, T014a–T014d, T015–T017, and Fastmail report/package transfers are
+complete; T005b-index and T018 onward remain open.
 
 ## Source baseline
 
@@ -68,7 +68,7 @@ manifest failure remains documented and out of split scope.
   from the adapter package.
 - The four native wrapper factory exports and five Qwen3 exports were removed
   under T014d after destination acceptance. No adapter-owned symbols remain in
-  DAR's root `__all__`. Released-version support remains governed by T009.
+  DAR's root `__all__`. The clean-break support floor is reconciled under T017.
 - Module-path imports of all six decision adapters are versioned moves. The
   generic `DecisionModelAdapter` protocol, `DecisionModelBinding`, and
   DAR host-facing executor remain in DAR. Their dedicated DAR modules/tests,
@@ -82,6 +82,22 @@ manifest failure remains documented and out of split scope.
   `docs/files/validation-and-testing.rst` are mixed DAR docs. Move
   adapter-specific how-to sections to ADAPTERS, retain generic contracts in
   DAR, and point floorplan/Fastmail evidence to the canonical examples corpus.
+
+### T017 version and repository alignment
+
+| Repository | Package version | DAR requirement | Related package range |
+| --- | --- | --- | --- |
+| `dynamic-agent-runner` | `0.3.0` | — | — |
+| `dynamic-agent-adapters` | `0.1.0` | `>=0.3.0,<0.4.0` | — |
+| `dynamic-agent-examples` | `0.1.0` | `>=0.3.0,<0.4.0` | Optional adapters extra `>=0.1.0,<0.2.0` |
+
+DAR 0.3.0 is the next minor release after the checked package version 0.2.1;
+it carries the breaking removal of transferred public imports and the current
+generic host contracts required by both siblings. All three READMEs link to
+their canonical GitHub `origin`. The group Poetry project installs all three
+local repositories. Adapter's standalone lock (still DAR 0.1.28) and the
+examples portable lock remain part of the deferred T005b-index gate; no
+package has been published.
 - `specs/fastmail-inbox-triage/**` moves to EXAMPLES with its redacted receipt.
   Keep `specs/multimodal-model-runner-protocol/**` and
   `specs/natural-language-workflow-authoring/**` as DAR canonical contracts,

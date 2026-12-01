@@ -688,11 +688,12 @@ is complete, with final packaging afterward.
     from `develop`, then tests the adapter wheel beside it; this remains
     development-source evidence, not a published-release claim. The earlier
     T009 temporary DAR 0.1.29 wheel passed the adapter suite on Python 3.13 and
-    3.14. The current source wheel identifies as 0.1.21, so it verifies removal
-    compatibility rather than the declared minimum. `poetry check --lock`
-    remains red because the existing lock resolves DAR 0.1.28 below the
-    declared `>=0.1.29` range; portable lock/index resolution is deferred to
-    T005b-index and final package compatibility to T018/T019.
+    3.14. That minimum was superseded under T017 after the tag audit found
+    later host APIs absent from the tagged source; the current-source DAR 0.3.0
+    wheel and adapter wheel pass the full suite together (237 tests). The
+    standalone adapter lock still resolves DAR 0.1.28 below its updated
+    `>=0.3.0` range; portable lock/index resolution is deferred to T005b-index
+    and final package compatibility to T018/T019.
 
 - [x] T016 [implementation] Rewrite `dynamic-agent-examples` for canonical
   ownership after base-split acceptance.
@@ -717,13 +718,12 @@ is complete, with final packaging afterward.
     scaffold validation, and warning-clean Sphinx. Historical support docs
     now point to v6 acceptance and T3.3 closure. The tag audit found that DAR
     tags 0.1.21, 0.1.28, and 0.1.29 lack multiple imported host modules, so no
-    checked released tag currently establishes a valid lower bound. Metadata
-    still declares `>=0.1.21,<0.2.0` provisionally; T017 must align it with the
-    first versioned DAR release containing the required contracts. Local
-    source wheels remain the M5 validation basis; declared-index resolution is
-    deferred to T005b-index.
+    checked release tag establishes a compatible floor. T017 sets the next
+    clean-break runner release to 0.3.0 and updates examples metadata to
+    `>=0.3.0,<0.4.0`; the current-source 0.3.0 wheel passes the examples suite.
+    Publication and declared-index resolution remain deferred to T005b-index.
 
-- [ ] T017 [implementation] Reconcile cross-repository public names, versions,
+- [x] T017 [implementation] Reconcile cross-repository public names, versions,
   links, and release/migration records.
   - Owner: migration owner with all three maintainers.
   - Spec: FR-001, FR-003, FR-004, FR-005, FR-006.
@@ -735,10 +735,21 @@ is complete, with final packaging afterward.
   - Validation: search all three trees for moved module names, retired imports,
     old CLI commands, sibling source paths, and stale links; verify every
     public entry point against the inventory and versioned migration policy.
-  - Evidence: canonical GitHub remote links and package/version
-    support agree; generated docs are rebuilt from authored sources; no old
-    entry point is undocumented. Use local wheels for the M5 checks; complete
-    declared-index/lock verification later under T005b-index.
+  - Evidence (2026-11-30): runner version is 0.3.0; adapters and examples
+    0.1.0 require DAR `>=0.3.0,<0.4.0`; the optional examples adapter extra is
+    `>=0.1.0,<0.2.0`. This is the next minor boundary after package version
+    0.2.1 and carries T014's public import removals. The current-source DAR
+    0.3.0 wheel, adapter wheel, and examples wheel were installed from
+    `site-packages`; 237 adapter and 64 examples tests pass. Both sibling Ruff
+    checks and warning-clean docs builds pass. The group Poetry project now
+    installs all three local packages, its lock resolves runner 0.3.0, and
+    `poetry check --lock` plus `poetry install` pass. Canonical GitHub links
+    match each repository's `origin`; the stale checkout paths in the runner
+    handoff are repo-relative. Adapter and examples docs describe the same
+    support range. The adapter standalone lock still resolves DAR 0.1.28 and
+    cannot be refreshed from the unavailable package index; examples has no
+    portable lock. Both remain under T005b-index. No remote CI or package
+    publication was performed.
 
 ### M6 — Final release-readiness verification
 

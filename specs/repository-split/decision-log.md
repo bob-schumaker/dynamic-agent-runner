@@ -4,6 +4,22 @@
 
 ## Decisions
 
+- 2026-11-30 — Set the runner source release to 0.3.0 and require
+  `dynamic-agent-runner>=0.3.0,<0.4.0` from both sibling packages. The latest
+  runner package metadata in the checked release history is 0.2.1; the host
+  contracts required by the adapter and examples siblings were added later,
+  and T014 removes adapter-owned public imports from DAR. A 0.3.0 minor
+  boundary therefore carries the clean-break API move and the complete current
+  contract surface. Keep adapter and examples package versions at 0.1.0 until
+  their first release; examples' optional adapter extra remains
+  `>=0.1.0,<0.2.0`. The immutable v4 package remains pinned to 0.2.1, which is
+  below and compatible with 0.3.0. The previously selected adapter minimum of
+  0.1.29 is superseded because checked tags through 0.1.29 lack the complete
+  contract surface. A temporary 0.3.0 wheel built from current source passed
+  the full adapter and examples suites; publication and declared-index lock
+  verification remain deferred to T005b-index. No package was published.
+  Source: T017 tag/API audit, the accepted 0.2.1 v4 package descriptor, current
+  runner API history, and installed local-wheel test results in `validation.md`.
 - 2026-11-29 — Approve a construction request consisting of a DAR-owned
   pattern and ordered typed sources (`local_path` or Hugging Face repository
   ID). Patterns define source positions and roles. DAR enumerates only
