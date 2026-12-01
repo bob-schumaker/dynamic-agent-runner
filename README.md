@@ -180,6 +180,14 @@ Native providers have opt-in caller-owned protocol factories. Construct the
 native adapter with its resolved model/material configuration, then wrap that
 immutable binding:
 
+Install the separate adapter package in the same environment before running
+this example:
+
+```bash
+python -m pip install \
+  "dynamic-agent-adapters @ git+https://github.com/bob-schumaker/dynamic-agent-adapters.git@13b39739829f21c8169ba7033c82b3747c0f7398"
+```
+
 ```python
 from dynamic_agent_runner import create_llama_cpp_local_adapter
 from dynamic_agent_adapters import create_llama_cpp_external_adapter
@@ -788,7 +796,7 @@ Synthetic embedding, structured-output, stateful-context, and
 tool-pack rows use controlled local collaborators. Floorplan MPS completion
 probes and their redacted receipts are maintained in the examples repository.
 Fastmail's accepted read-only receipts are maintained in the
-[examples-owned triage corpus](../dynamic-agent-examples/specs/fastmail-inbox-triage/validation.md).
+[examples-owned triage corpus](https://github.com/bob-schumaker/dynamic-agent-examples/blob/3a44c411dd9e7bece90e4c0eba1263c1a217f892/specs/fastmail-inbox-triage/validation.md).
 Every future Fastmail probe requires new explicit authorization.
 
 ## CLI Usage

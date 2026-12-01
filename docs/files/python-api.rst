@@ -426,6 +426,11 @@ codec with a compatible backend. The caller loads the exact local model and
 passes its ``(model, tokenizer)`` pair; ``expected_model_id`` must be
 ``PINNED_QWEN3_MLX_MODEL_ID``:
 
+Install the separate adapter package in the same environment before running
+this example::
+
+   python -m pip install "dynamic-agent-adapters @ git+https://github.com/bob-schumaker/dynamic-agent-adapters.git@13b39739829f21c8169ba7033c82b3747c0f7398"
+
 .. code-block:: python
 
    from mlx_lm import load
