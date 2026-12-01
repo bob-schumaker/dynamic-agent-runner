@@ -1233,10 +1233,9 @@ artifacts. Adapter resolution failed because no indexed version satisfies
 Artifactory authorization errors for `dynamic-agent-adapters` on both
 configured indexes and then failed to find the required DAR 0.3.0 range.
 Neither lockfile changed. A clean declared-index install was not attempted
-because dependency solving could not produce a lock. This remains the sole
-open repository-split task; closing it requires the packages to be available
-on the configured indexes, with publication handled as a separate authorized
-release action.
+because dependency solving could not produce a lock. This was the open
+package-resolution gate at the time; the user later selected GitHub VCS
+dependencies, which supersede the index-based resolution approach.
 
 ### 2026-11-30 T005b GitHub upstream decision
 
@@ -1249,3 +1248,12 @@ targeting runner `>=0.1.21,<0.2.0`. Accepted local source commits are runner
 `38cfb7acaaeda73494a30d3f9218c555c484e2ff`; none is reachable from the current
 GitHub refs. T005b is therefore redefined as pinned GitHub dependency,
 portable-lock, and clean-install validation. No remote refs were changed.
+
+The sibling Poetry metadata now pins runner `5d262b61d9825965a79c0eaabf0d08cac00b35b4`,
+adapter `13b39739829f21c8169ba7033c82b3747c0f7398`, and examples
+`62d141516049b75a4e45dcadc86e3d98c0a72f43`. `poetry check` passes for
+examples. Adapter reports its existing lock as out of date, as expected after
+the source change. Both new wheels build, and their metadata contains the
+intended direct GitHub references. `poetry lock` in both repositories reaches
+the VCS resolver but fails because the pinned commits are not yet present on
+GitHub. No lockfiles changed and no clean install was attempted.
