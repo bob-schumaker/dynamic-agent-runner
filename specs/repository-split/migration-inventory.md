@@ -3,8 +3,8 @@
 # Repository Split Migration Inventory
 
 Status: T001–T004, T005a, T006, T007, T008a, T008b1, T008b2, T008c, T011,
-T013, T014a–T014d, and Fastmail report/package transfers are complete;
-T005b-index and T015 onward remain open.
+T013, T014a–T014d, T015, and Fastmail report/package transfers are complete;
+T005b-index and T016 onward remain open.
 
 ## Source baseline
 

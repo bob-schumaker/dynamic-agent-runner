@@ -1115,5 +1115,9 @@ removed source module but does not establish minimum-version compatibility.
 An attempt to rebuild current source as a temporary 0.1.29 wheel was blocked by
 the unavailable Poetry backend/private index in this environment. The earlier
 T009 temporary 0.1.29 matrix remains the available minimum-version evidence.
-T015 remains open: CI still clones the moving DAR `develop` branch, and the
-remaining import surface/support metadata need final clean-wheel reconciliation.
+T015 closes with a documented development boundary: CI builds a DAR validation
+wheel from `develop`, then installs it beside the adapter wheel, while the
+declared-index lock and published compatibility checks remain assigned to
+T005b-index and T018/T019. `poetry check --lock` was also run and fails because
+the existing lock resolves DAR 0.1.28 while adapter metadata requires
+`>=0.1.29,<0.2.0`; no lockfile was fabricated without the compatible package.

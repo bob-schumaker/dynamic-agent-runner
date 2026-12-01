@@ -664,7 +664,7 @@ is complete, with final packaging afterward.
     public entry point follows the approved retain/bridge/versioned-move/retire
     decision.
 
-- [ ] T015 [implementation] Rewrite `dynamic-agent-adapters` for canonical
+- [x] T015 [implementation] Rewrite `dynamic-agent-adapters` for canonical
   ownership after base-split acceptance.
   - Owner: adapter repository maintainer.
   - Spec: FR-001, FR-003, FR-004, FR-006.
@@ -678,19 +678,21 @@ is complete, with final packaging afterward.
   - Validation: remove source-checkout assumptions and stale DAR-root import
     guidance; install the built wheel beside each supported DAR version; run
     adapter tests, Ruff, docs, and compatibility CI from a clean environment.
-  - Evidence: adapter modules import only public DAR APIs, package metadata
-    records the intended support range, docs/tests use canonical package paths,
-    and no DAR-owned implementation is duplicated. Use local wheels through
-    feature completion; finalize lock/index checks after packaging.
-  - Progress: the first T015 slice corrected the migrated DMS-17 smoke test to
-    import the Jevstyle profile from the adapter package. The adapter wheel was
-    force-installed into its test environment and imports resolved from
-    `site-packages`; its full 237-test suite passed beside a wheel built from
-    current runner source. That DAR wheel identifies as 0.1.21, below the
-    declared adapter floor; the temporary 0.1.29 minimum matrix remains the
-    earlier T009 evidence and will be repeated in final compatibility
-    validation. The adapter CI still installs DAR from its moving `develop`
-    branch and remains to be reconciled before T015 closes.
+  - Evidence (2026-11-30): adapter modules consume DAR's documented contract
+    modules; migration guidance now reflects T014 removal. The migrated
+    Jevstyle smoke test imports its profile from ADAPTERS. The adapter 0.1.0
+    wheel was force-installed, imports resolved from `site-packages`, and the
+    full 237-test suite passed beside a wheel built from current DAR source.
+    Adapter Ruff, package build, scaffold checks, generated docs, and
+    warning-clean Sphinx pass. CI builds and installs a DAR validation wheel
+    from `develop`, then tests the adapter wheel beside it; this remains
+    development-source evidence, not a published-release claim. The earlier
+    T009 temporary DAR 0.1.29 wheel passed the adapter suite on Python 3.13 and
+    3.14. The current source wheel identifies as 0.1.21, so it verifies removal
+    compatibility rather than the declared minimum. `poetry check --lock`
+    remains red because the existing lock resolves DAR 0.1.28 below the
+    declared `>=0.1.29` range; portable lock/index resolution is deferred to
+    T005b-index and final package compatibility to T018/T019.
 
 - [ ] T016 [implementation] Rewrite `dynamic-agent-examples` for canonical
   ownership after base-split acceptance.
