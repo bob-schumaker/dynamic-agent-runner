@@ -21,6 +21,7 @@ from dynamic_agent_runner.errors import WorkflowExecutionError
 from dynamic_agent_runner.external_adapter import (
     ExternalModelAdapterFacade,
     canonical_descriptor_digest,
+    project_external_adapter_descriptor,
 )
 from dynamic_agent_runner.executor import (
     _normalize_model_adapters,
@@ -121,6 +122,28 @@ def test_descriptor_digest_is_deterministic_and_excludes_digest_field() -> None:
     assert first.contract_digest == canonical_descriptor_digest(first)
 
 
+def test_v1_projection_is_text_only_and_preserves_v1_descriptor_identity() -> None:
+    v1 = descriptor(
+        capabilities=frozenset({"text_generation", "structured_output", "tool_calling"}),
+        response_formats=frozenset({"text", "json_schema"}),
+    )
+    digest = v1.contract_digest
+
+    projected = project_external_adapter_descriptor(v1)
+
+    assert v1.contract_digest == digest
+    assert projected.identity.adapter_id == v1.adapter_id
+    assert projected.identity.model_id == v1.canonical_model_id
+    assert projected.profile.variants[0].input_modalities == frozenset({"text"})
+    assert projected.profile.variants[0].output_modalities == frozenset({"text"})
+    assert projected.profile.variants[0].output_formats == frozenset({"text/plain"})
+    assert projected.profile.variants[0].response_formats == v1.response_formats
+    assert projected.profile.variants[0].capabilities == v1.capabilities
+    assert projected.profile.variants[0].execution_modes == v1.execution_modes
+    assert projected.profile.variants[0].limits.max_input_tokens == 4096
+    assert projected.profile.variants[0].limits.max_output_tokens == 512
+
+
 def test_descriptor_freezes_limits() -> None:
     limits = {"max_output_tokens": 512}
     value = descriptor(limits=limits)
@@ -158,6 +181,7 @@ def test_facade_injects_only_dar_context_and_normalizes_response() -> None:
         )
     )
     facade = ExternalModelAdapterFacade(adapter)
+    assert facade.model_adapter_descriptor.profile.variants[0].input_modalities == frozenset({"text"})
     request = OpenAIModelRequest(
         model="test-model",
         messages=({"role": "user", "content": "hello"},),

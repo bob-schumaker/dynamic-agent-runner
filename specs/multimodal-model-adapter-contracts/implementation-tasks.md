@@ -2,13 +2,15 @@
 
 ## Status and approval gate
 
-- State: proposed for user review; implementation is not authorized yet.
+- State: approved for execution (2026-12-01); IMPL-DAR-001–009 complete;
+  IMPL-DAR-010 in progress.
 - Mode: guided.
 - Authority: [approved specification](spec.md), [approved plan](plan.md),
   and completed [discovery/design tasks](tasks.md).
-- Scope: DAR-M2 through DAR-M5, after explicit approval of this task list.
-  Source edits, test execution, package builds, and adapter implementation do
-  not begin before that approval.
+- Scope: DAR-M2 through DAR-M5. The user approved this implementation task
+  list on 2026-12-01. Source edits and test execution are authorized for the
+  DAR milestones; adapter work remains subject to its package and milestone
+  gates.
 - Cross-repository gate: adapter implementation remains separate and requires
   DAR-M2/M3/M4 plus a consumable DAR package; runtime qualification remains a
   distinct adapter-owned gate.
@@ -33,7 +35,18 @@
 
 ## DAR-M2 — Shared capabilities and operation contracts
 
+Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
+
 ### IMPL-DAR-001: Define immutable capability and material identity values
+
+- Status: complete (2026-12-01). Added immutable identity, material, limits,
+  capability profile/variant, and descriptor values with a canonical digest
+  covering all admission-affecting fields; exact variant validation is
+  implemented and exported from the package root.
+- Evidence: `poetry run pytest tests/test_model_adapter_contracts.py
+  tests/test_external_adapter_protocol.py tests/test_decision_models.py -q`
+  — 60 passed; `poetry run ruff check src tests` — passed; `git diff --check`
+  — passed.
 
 - Trace: FR-001/004/005; AC-001/002/006; DAR-M2 steps 1–2.
 - Touch points: new `src/dynamic_agent_runner/model_adapter_contracts.py`,
@@ -53,6 +66,15 @@
 
 ### IMPL-DAR-002: Add shared request parts and separate adapter protocols
 
+- Status: complete (2026-12-01). Added ordered immutable text/JSON/media
+  request parts, exact JSON text projection, opaque media-reference metadata,
+  separate sync-or-awaitable generation and decision protocols, and exact
+  result identity/question-order validators. Exported the supported surface.
+- Evidence: `poetry run pytest tests/test_model_adapter_contracts.py
+  tests/test_external_adapter_protocol.py tests/test_decision_models.py -q`
+  — 72 passed; `poetry run ruff check src tests` — passed; `git diff --check`
+  — passed.
+
 - Depends on: IMPL-DAR-001.
 - Trace: FR-002/004/006; AC-002/005/008.
 - Touch points: `model_adapter_contracts.py`, package exports,
@@ -67,6 +89,16 @@
 
 ### IMPL-DAR-003: Preserve text-only v1 projection
 
+- Status: complete (2026-12-01). The v1 descriptor now has an additive
+  provider-neutral text-only projection used by the existing façade's shared
+  pre-dispatch capability validator. The original serialized descriptor and
+  contract digest remain unchanged; existing response formats, tool-call
+  coordinator path, timeout/cancellation, and redaction tests still pass.
+- Evidence: `poetry run pytest tests/test_model_adapter_contracts.py
+  tests/test_external_adapter_protocol.py tests/test_decision_models.py -q`
+  — 73 passed; `poetry run ruff check src tests` — passed; `git diff --check`
+  — passed.
+
 - Depends on: IMPL-DAR-001 and IMPL-DAR-002.
 - Trace: FR-005/009; AC-001/006.
 - Touch points: `external_adapter.py`, its existing tests, new contract tests.
@@ -79,6 +111,17 @@
 - Validation: focused external-adapter tests and unchanged legacy test suite.
 
 ### IMPL-DAR-004: Map legacy decision adapters explicitly
+
+- Status: complete (2026-12-01). Added explicit profile/capability, request,
+  and result projections for legacy choice, ordered score, and abstention
+  contracts. Executor validates the shared request before adapter invocation
+  and validates the projected result before routing; the legacy adapter API
+  and route behavior remain intact.
+- Evidence: `poetry run pytest tests/test_model_adapter_execution.py
+  tests/test_model_adapter_contracts.py tests/test_external_adapter_protocol.py
+  tests/test_decision_models.py tests/test_executor.py -q` — 325 passed;
+  `poetry run ruff check src tests`
+  — passed; `git diff --check` — passed.
 
 - Depends on: IMPL-DAR-001 and IMPL-DAR-002.
 - Trace: FR-006/009; AC-005/006.
@@ -96,6 +139,18 @@
 
 ### IMPL-DAR-005: Bind and resolve input media references
 
+- Status: complete (2026-12-01). A distinct in-memory receiver-owned media
+  handle service binds opaque references to adapter/profile digest, model
+  material, issuer, invocation, part, modality, format, digest, size, and
+  expiry. It validates the exact operation/input/output capability and byte
+  bound, reserves references atomically, resolves only through a scoped
+  resolver, enforces a receiver-wide retained-byte cap, and drops its
+  DAR-owned media records on revoke. Execution façade terminal-path wiring
+  remains in IMPL-DAR-007.
+- Evidence: `poetry run pytest tests/test_model_adapter_execution.py -q`
+  — 13 input-lifecycle tests passed; combined focused suite — 337 passed;
+  Ruff and `git diff --check` passed.
+
 - Depends on: IMPL-DAR-001 and IMPL-DAR-002.
 - Trace: FR-002/003/008; AC-002/003/004/007.
 - Touch points: selected receiver-owned input-handle service, new adapter
@@ -112,6 +167,16 @@
 
 ### IMPL-DAR-006: Stage, validate, and publish media outputs
 
+- Status: complete (2026-12-01). Added an invocation-scoped output publisher
+  with modality/format checks, byte/sample/duration/pixel/frame bounds,
+  receiver-wide staging quota, atomic complete-set promotion, one-time host
+  materialization, and cleanup on failed publication.
+- Evidence: focused contract/compatibility suite — 357 passed; full runner
+  suite — 3061 passed, 3 skipped, 7 deselected; Ruff, docs build,
+  `git diff --check`, and `poetry build` pass. Tests cover image/audio/video
+  bounds, multi-output atomicity, cancellation, late results, and cleanup
+  failures.
+
 - Depends on: IMPL-DAR-005.
 - Trace: FR-008/010; AC-003/007/009.
 - Touch points: receiver-owned output service, adapter execution façade, `tests/test_model_adapter_execution.py`.
@@ -124,6 +189,17 @@
 - Validation: focused publication/cleanup tests and redaction assertions.
 
 ### IMPL-DAR-007: Enforce lifecycle and error behavior at the adapter boundary
+
+- Status: complete (2026-12-01). Added generation and decision invocation
+  façades with exact capability admission, scoped input resolution, cooperative
+  cancellation/deadline checks, late-result suppression, result validation,
+  stable redacted errors, and staged-output cleanup. The adapter call boundary
+  separately redacts adapter-raised exceptions, including DAR exception types.
+- Evidence: focused contract/compatibility suite — 357 passed; full runner
+  suite — 3061 passed, 3 skipped, 7 deselected; Ruff and `git diff --check`
+  pass. Pre-dispatch unsupported capability, deadline, cancellation, in-call
+  cancellation, late result, malformed result, cleanup failure, and no-runtime-
+  termination guarantees are covered.
 
 - Depends on: IMPL-DAR-005 and IMPL-DAR-006.
 - Trace: FR-008; AC-003/004/007.
@@ -146,6 +222,17 @@
 
 ### IMPL-DAR-008: Add typed decision answers and evidence validators
 
+- Status: complete (2026-12-01). Added immutable typed measures, text/image/
+  audio/video evidence, numeric/date/text extraction, numeric intervals,
+  option selection, ordinal, probability, and spatial answer values. Closed
+  discriminants enforce option membership, units/bounds, calibration-material
+  identity, normalized/independent probabilities, interval kinds, spatial
+  counts and source-bound evidence.
+- Evidence: focused contract/compatibility suite — 357 passed; full runner
+  suite — 3061 passed, 3 skipped, 7 deselected; Ruff and `git diff --check`
+  pass. Valid/invalid cases cover every answer kind, numeric states, measures,
+  intervals, ordinal/spatial outputs, and evidence bounds.
+
 - Depends on: IMPL-DAR-001 through IMPL-DAR-007.
 - Trace: FR-006/007/009; AC-005/006/008.
 - Touch points: `model_adapter_contracts.py`, `decision_models.py`,
@@ -165,6 +252,13 @@
 ## DAR-M5 — Documentation, package, and consumer handoff
 
 ### IMPL-DAR-009: Document public API and add interoperability fixture
+
+- Status: complete (2026-12-01). Added authored API guidance and a deterministic
+  fixture that imports public exports only and demonstrates text generation,
+  multimodal generation, and typed decisions.
+- Evidence: `tests/test_model_adapter_public_fixture.py` passes;
+  `poetry run make -C docs html` succeeds; full suite — 3061 passed, 3 skipped,
+  7 deselected; Ruff passes.
 
 - Depends on: IMPL-DAR-001 through IMPL-DAR-008.
 - Trace: FR-001–010; AC-001–009; DAR-M5.
@@ -217,9 +311,10 @@ capability selection without claiming dispatch behavior; IMPL-DAR-007 owns the
 execution-level zero-call assertion for unsupported variants. The digest test
 now explicitly varies each admission-affecting field.
 
-## Approval
+## Approval and execution state
 
-This task list is a proposed implementation handoff. No task above is approved
-or started. Source changes, test execution, builds, profile qualification, and
-release activity remain gated on user approval of the reconciled implementation
-task lists.
+The user approved the DAR and adapter implementation task lists on 2026-12-01.
+IMPL-DAR-001–009 are complete; IMPL-DAR-010 is in progress. Source changes and tests are authorized for the DAR
+milestones in this list. Adapter tasks remain gated on DAR-M2/M3/M4 and the
+immutable DAR-M5 package; ADP-M4 runtime qualification and external release
+remain separately gated.
