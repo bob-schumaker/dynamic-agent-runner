@@ -639,7 +639,7 @@ is complete, with final packaging afterward.
     and Ruff, Sphinx, pre-commit, and diff checks pass. Remaining Qwen and
     floorplan identifiers in generic model/authoring coverage are tracked with
     the adapter and API cleanup in T014d.
-  - [ ] T014d Remove the remaining transferred adapter implementations and
+  - [x] T014d Remove the remaining transferred adapter implementations and
     reconcile package exports, dependencies, docs, and versioned entry points.
     First slice: the OpenAI-compatible adapter module, its DAR-only tests, and
     eight DAR root exports were removed after 15 destination distribution and
@@ -652,6 +652,13 @@ is complete, with final packaging afterward.
     and mapped mixed-suite tests were removed after 17 destination tests
     passed; generic MLX tests remain in DAR. Its Qwen3 README/API example now
     imports the sibling package. The two affected DAR suites pass (313 tests).
+    Fourth slice: all six transferred decision adapters, their focused and
+    smoke/preflight tests, manual commands, runtime locks, and qualification
+    receipts were removed after 147 adapter tests passed. Two concrete
+    adapter-model cases and three Jevstyle executor cases were preserved in
+    adapter-owned tests; the affected DAR decision/executor suites pass (259).
+    The inventory records each moved artifact and test mapping; historical
+    decision-model specs retain their original source-path provenance.
   - Evidence: DAR runs without siblings, has no duplicate moved implementation,
     no moved floorplan/Fastmail task behavior remains in DAR, and every affected
     public entry point follows the approved retain/bridge/versioned-move/retire

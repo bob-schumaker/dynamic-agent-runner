@@ -538,6 +538,23 @@ stock-MLX parity test remains in DAR. The affected DAR MLX and executor suites
 passed (313); Ruff, docs build, pre-commit, and `git diff --check` passed. No
 live MLX model or qualification ran.
 
+### 2026-11-30 T014d decision-adapter transfer cleanup
+
+The adapter destination now owns the six decision adapter modules and their
+focused behavior, preflight/smoke commands, runtime locks, and qualification
+receipts. The decision-adapter distribution, execution, smoke, and preflight
+test group passed 147 tests; Ruff passed. DAR removed the six modules, their
+dedicated tests and scripts, transferred receipts/runtime directories, two
+concrete-adapter assertions from `test_decision_models.py`, and three
+Jevstyle-specific executor cases. The two adapter-model cases and three
+executor cases are retained in adapter-owned acceptance tests. The affected DAR
+decision-model and executor suites passed 259 tests. The full DAR suite was
+also attempted but collection stopped because `nltk` was missing from the
+active environment; this does not replace the focused acceptance result.
+Ruff and `git diff --check` passed. The decision-model support specifications
+retain historical source-path references as provenance; no live model
+qualification ran.
+
 ## T008c Qwen3 MLX codec and qualification runner (2026-11-27)
 
 The Qwen3 tool codec/backend and manual model-interface matrix runner are now

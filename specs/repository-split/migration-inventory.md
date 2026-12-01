@@ -3,8 +3,8 @@
 # Repository Split Migration Inventory
 
 Status: T001–T004, T005a, T006, T007, T008a, T008b1, T008b2, T008c, T011,
-T013, T014a–T014c, and Fastmail report/package transfers are complete;
-T005b-index, T014d, and later migrations remain open.
+T013, T014a–T014d, and Fastmail report/package transfers are complete;
+T005b-index and T015 onward remain open.
 
 ## Source baseline
 
@@ -43,7 +43,7 @@ manifest failure remains documented and out of split scope.
 | `src/dynamic_agent_runner/local_models.py:create_llama_cpp_external_adapter` | `ADAPTERS` symbol; rest `DAR` | T008b1 extracted the wrapper to `dynamic_agent_adapters.native_external`; its DAR source symbol and focused migration tests were removed under T014d after destination acceptance. Native loading, endpoint helpers, model-material resolution, local availability, and embedding types stay in DAR. |
 | `src/dynamic_agent_runner/mlx_models.py:create_mlx_external_adapter`, `create_mlx_async_external_adapter`, `_create_mlx_external_descriptor`, `_mlx_health` | `ADAPTERS` symbols; rest `DAR` | The external wrapper factories live in `dynamic_agent_adapters.native_external`; their DAR source symbols and focused migration tests were removed under T014d after destination acceptance. MLX model loading, generic runtime, and public metadata/health helpers remain DAR. |
 | `src/dynamic_agent_runner/qwen3_mlx_tools.py` and its five root exports | `ADAPTERS` | Moved to `dynamic_agent_adapters.qwen3_mlx_tools` and package root, with optional `mlx` extra and fake-only installed-wheel coverage through DAR 0.1.28. The DAR module, exports, script copy, and mapped tests were removed under T014d. Filtered module/spec history is preserved on sibling ref `history/qwen3`; no live MLX qualification ran. |
-| `workflow_host/{jevstyle,julia1,kev,laya_mlx,litellm,von}_decision_adapter.py` | `ADAPTERS` | Reusable model/provider translations implementing public `DecisionModelAdapter`; keep generic decision protocol, host routing, admission, and conformance in DAR. `jevstyle_decision_adapter.py` additionally uses the public `ModelExecutionBinding`; verify its import through the installed DAR wheel before extraction. |
+| `workflow_host/{jevstyle,julia1,kev,laya_mlx,litellm,von}_decision_adapter.py` | `ADAPTERS` | Reusable model/provider translations implementing public `DecisionModelAdapter`; moved to `dynamic_agent_adapters.decision_adapters` and removed from DAR under T014d after destination acceptance. Keep generic decision protocol, host routing, admission, and conformance in DAR. `jevstyle_decision_adapter.py` additionally uses the public `ModelExecutionBinding`, verified through the installed DAR wheel before extraction. |
 | `workflow_host/fastmail_triage_report.py` | `EXAMPLES` | Task-specific report parser moved to `src/dynamic_agent_examples/fastmail/report.py` and the DAR source copy was removed under T014b. The host semantic binding constructor, direct model module, live probe module, and support command were removed after v6 generic host-runtime acceptance; their examples implementations remain canonical. Filtered history is preserved on `history/fastmail-runtime`. |
 | `workflow_host/floorplan_mps_completion_probe.py` | `EXAMPLES` | Task-specific floorplan probe moved to `src/dynamic_agent_examples/floorplan/probe.py`; DAR duplicate removed under T014c after destination acceptance. |
 | `workflow_host/profiles.py` | Mixed: base profile/control plane `DAR`; removed Fastmail constants, factory, profile creation, and validation branches `EXAMPLES` | Fastmail-specific model/profile behavior was removed after v6 generic host-runtime acceptance under T3.3. Generic profile and DAR pattern selection remain. |
@@ -71,7 +71,10 @@ manifest failure remains documented and out of split scope.
   DAR's root `__all__`. Released-version support remains governed by T009.
 - Module-path imports of all six decision adapters are versioned moves. The
   generic `DecisionModelAdapter` protocol, `DecisionModelBinding`, and
-  DAR host-facing executor remain in DAR.
+  DAR host-facing executor remain in DAR. Their dedicated DAR modules/tests,
+  smoke and preflight commands, runtime locks, and qualification receipts were
+  removed after their adapter-owned replacements passed; provenance paths in
+  the historical decision-model corpus remain as source-history references.
 - `dar-workflow configure-fastmail-triage-llama-cpp` is an `EXAMPLES` command
   move. General `dynamic-agent-runner`, `dar-package`, `dar-workflow`, and
   `dar-workflow-run` commands remain DAR.
