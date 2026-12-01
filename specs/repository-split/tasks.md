@@ -609,7 +609,7 @@ is complete, with final packaging afterward.
 
 ### M5 — Post-base-split clean break
 
-- [ ] T014 [implementation] Remove transferred implementations and reconcile
+- [x] T014 [implementation] Remove transferred implementations and reconcile
   DAR public APIs and consumers according to the approved migration inventory.
   - Owner: DAR maintainer.
   - Spec: FR-001, FR-002, FR-005, FR-006.
