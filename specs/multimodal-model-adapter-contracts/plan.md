@@ -2,7 +2,8 @@
 
 ## Status and traceability
 
-- Status: Approved for discovery/design task creation (2026-12-01)
+- Status: Discovery/design in progress; D1.1–D1.2 complete, provisional ADP-M2
+  mapping and D1.3 review next (2026-12-01)
 - Spec: [`spec.md`](spec.md)
 - Discovery: [`discovery.md`](discovery.md)
 - Coordinated consumer plan:
@@ -39,6 +40,244 @@ separate approval gate.
 - No model generation adapter protocol currently accepts receiver-bound image,
   audio, or video input as a public DAR Python contract.
 - The first consumer is the approved LFM3 family adapter in the sibling repo.
+
+### DAR-M1 source route table
+
+| Boundary | Current route | Material, lifecycle, and ownership evidence |
+| --- | --- | --- |
+| Text external adapters | [`DARExternalAdapterProtocol`](../../src/dynamic_agent_runner/external_adapter.py#L264) → [`ExternalModelAdapterFacade`](../../src/dynamic_agent_runner/external_adapter.py#L410) | The v1 descriptor declares text-only input/output; facade admission checks identity, rejects non-text messages, and owns bounded dispatch, cancellation context, response normalization, and redacted adapter failures. It accepts `OpenAIModelRequest` and returns `ModelResponse`; no media handles enter the request. |
+| Existing typed decisions | [`DecisionModelBinding`](../../src/dynamic_agent_runner/decision_models.py#L292) → [`executor._execute_decision_step_async`](../../src/dynamic_agent_runner/executor.py#L2258) | Caller supplies one exact profile/adapter binding and limits. Requests contain JSON-compatible context and typed questions; executor checks lifecycle, calls `decide`, validates result identity/order/limits, then routes choice or scores. No binary material or multimodal evidence value exists here. |
+| Sealed multimodal workflow runner | [`DARMultimodalModelRunnerProtocol`](../../src/dynamic_agent_runner/multimodal_model_runner.py#L60) → [`MultimodalRunnerBinding.dispatch`](../../src/dynamic_agent_runner/multimodal_model_runner.py#L660) | Receiver-installed runner requests use `SealedMultimodalRequest` and receiver-created handles bound to package, revision, invocation, material lock, and converter digest. The converter-input materializer resolves one workflow-owned handle; dispatch clears inputs, releases reservations, and completes worker cleanup before exposing the result. This is a workflow/converter boundary, not a caller-owned model-adapter binding. |
+| Sealed artifact input | [`SealedArtifactHandleService.prepare/consume`](../../src/dynamic_agent_runner/workflow_host/sealed_artifact_runner.py#L716) and [`LocalWorkflowHost.prepare_sealed_artifact_input`](../../src/dynamic_agent_runner/workflow_host/host.py#L2033) | Host preparation binds receiver, revision, invocation, role, media type, schema, size, and expiry; reserve/consume is one-shot and bytes stay in private state until consumption. It is not yet bound to a model adapter identity or a declared modality profile. |
+| Sealed artifact output | [`SealedArtifactOutputHandleService`](../../src/dynamic_agent_runner/workflow_host/sealed_artifact_runner.py#L906) and [`LocalWorkflowHost.publish_multimodal_result`](../../src/dynamic_agent_runner/workflow_host/host.py#L1454) | The workflow runner stages output privately, validates declared output slots, then promotes handles as a set. Materialization and publication bind workflow invocation and descriptor; failures discard private staged outputs. This lifecycle may inform reuse, but its workflow ownership cannot be assumed for model adapters. |
+| Public exports | [`dynamic_agent_runner.__init__`](../../src/dynamic_agent_runner/__init__.py#L35) | Existing decision contracts, external-adapter types, and sealed workflow-runner types are exported additively from the package root. New model-adapter types will need their own public export review. |
+
+**D1.1 disposition:** source routes are confirmed. Reusable invariants include
+immutable identity, caller/receiver-owned bounds, redacted public errors, and
+post-terminal cleanup. The material handles are not interchangeable: the
+existing runner handle is converter/workflow-bound, while artifact input/output
+services are role/schema/workflow-bound. DAR-M1 must define model-adapter
+identity, modality, invocation, resolver lifetime, and output publication
+binding explicitly rather than passing either existing handle through by
+implication. Existing synchronous adapter dispatch also does not establish
+forced termination of caller-owned in-process runtimes.
+
+### DAR-M1 D1.2 provisional contract design — 2026-12-01
+
+**Disposition:** candidate Python API design for profile mapping. This does not
+select or qualify a runtime, establish profile availability, add a serialized
+external protocol, or close DAR-M1; D1.3 must accept it against the six-profile
+mapping or reopen an affected decision.
+
+**Status:** D1.2 complete. The user selected host-owned in-process runtimes
+with cooperative cancellation and narrower DAR guarantees on 2026-12-01.
+This provisional contract is ready for ADP-M2 mapping; D1.3 must accept it
+against all six profile mappings or reopen an affected decision. It does not
+select or qualify a runtime.
+
+#### Public module and operation shape
+
+Create `dynamic_agent_runner.model_adapter_contracts` for shared immutable
+values, validators, and protocols. Export its supported public values from the
+package root. Keep one shared capability model and two separate operations:
+
+| Contract element | Candidate public name and shape |
+| --- | --- |
+| Identity/provenance | `ModelAdapterIdentity` contains exact `adapter_id`, `profile_id`, `model_id`, `model_revision`, and `runtime_id`. `ModelMaterialIdentity` records a material role, immutable revision, and digest for weights, tokenizer, processor, codec, executable helpers, and calibration assets where present. These material assertions are part of the descriptor digest. `ModelAdapterBinding` pairs that descriptor with the caller-owned adapter object; the host assertions are not cryptographic proof of loaded weights. |
+| Capabilities | `ModelCapabilityProfile` declares permitted uses and a tuple of `ModelCapabilityVariant` rows. Each row binds one operation, one exact input-modality combination, one output mode, output modalities/formats, response formats, operation capabilities, execution modes, decision answer kinds where applicable, and `ModelAdapterLimits` for that combination. This explicit relation avoids treating independent modality/output sets as their Cartesian product. `ModelAdapterDescriptor` binds the profile and material identities to `contract_version` and a canonical digest covering every admission field. Host limits are intersected with the matching variant's limits. |
+| Shared request parts | `ModelInputPart` is an ordered, uniquely identified text, JSON-state, or media part. A JSON-state part carries both its bounded value and the exact bounded rendered text supplied to the adapter; text-span offsets index that immutable text. `ModelMediaInputReference` is an opaque receiver-created handle with a private receiver record binding issuer, invocation, adapter/profile digest, applicable material identity, stable part ID, modality, declared format, size, digest, and expiry; it contains no bytes, paths, URLs, or runtime objects. A converter identity is bound only when a separately approved converter path applies. |
+| Invocation context | `ModelAdapterExecutionContext` carries invocation/correlation identity, monotonic deadline, cancellation token, effective limits, `ModelInputResolver`, and `ModelOutputPublisher`. Resolver access and staged output authority are scoped to one invocation. |
+| Generation | `ModelGenerationRequest` carries ordered input parts, output mode/format, and bounded generation parameters. `ModelGenerationResult` carries the exact `ModelAdapterIdentity`, optional normalized final text, and zero or more opaque `ModelMediaOutputHandle`s; result validation requires the exact outputs declared by the selected variant. `ModelGenerationAdapterProtocol.generate(request, *, context)` returns that result synchronously or awaitably, matching the declared execution mode. |
+| Decision | `ModelDecisionRequest` carries ordered input parts and questions; each question has a declared answer contract, options, units, and bounds as applicable. `ModelDecisionResult` carries the exact `ModelAdapterIdentity` and exactly one typed `ModelDecisionAnswer` per requested question, in order; each answer binds its `question_id`. `ModelDecisionAdapterProtocol.decide(request, *, context)` returns that result synchronously or awaitably, matching the declared execution mode. |
+
+`ModelAdapterLimits` carries receiver-enforceable optional bounds for input
+bytes/tokens/part counts, decoded image pixels, audio/video duration and item
+counts, output tokens/bytes/audio samples or duration, decision question and
+option counts, and result bytes. It records runtime working-set and execution-
+time limits as host-enforced qualification declarations, separate from DAR
+receiver-enforced bounds. A missing DAR-enforceable bound denies admission for
+requests that require it; the host may only lower that bound. Host evidence
+must establish the declared runtime limits and cooperative cancellation/cleanup
+behavior before a profile is available.
+
+`ModelDecisionAnswer` is a closed tagged union with these payload variants:
+
+- `ModelChoiceAnswer` selects one declared option; `ModelScoreVectorAnswer`
+  retains option order, values, score semantics, and calibration evidence;
+  `ModelAbstentionAnswer` is distinct from a valid no-match or parse failure.
+- `ModelTextExtractionAnswer` carries nullable extracted text, found
+  probability, source span, and optional JSON pointer.
+  `ModelDateExtractionAnswer` carries a nullable calendar date, raw text,
+  found probability, parse state, and evidence.
+  `ModelNumericEstimateAnswer` carries nullable parsed value, raw text, unit,
+  found probability, parse state, and optional interval tagged as inclusive
+  bounds or central quantiles. Missing value, parse failure, and abstention
+  remain different states.
+- `ModelOptionSelectionAnswer` carries selected option IDs and optional
+  per-option probabilities tagged as a normalized distribution or independent
+  probabilities; the independent values need not sum to one.
+  `ModelOrdinalRatingAnswer` carries the finite rating, ordered level labels,
+  median/mean/argmax readout, optional level distribution, and separate
+  confidence where supplied.
+  `ModelProbabilityAnswer` carries a scalar event probability, including
+  d1's P(yes) form.
+- `ModelSpatialAnswer` carries ordered regions with optional boxes, each
+  region's presence probability and localization confidence, plus optional
+  collection `count`, `at_least`, and per-k P(count ≥ k) values. It preserves
+  exact-count versus lower-bound semantics.
+
+`ModelDecisionMeasure` keeps probability, calibrated probability, confidence,
+and ranking-score meanings distinct. A calibrated probability requires its
+exact declared calibration basis. Probability distributions, independent
+per-option probabilities, and confidence values retain their distinct
+normalization rules; each such value carries the appropriate measure tag and
+calibration basis when applicable. No adapter may substitute one measure for
+another or return raw vendor objects.
+
+Evidence is a separate tagged union: `TextSpanEvidence` identifies the exact
+input part and zero-based, start-inclusive/end-exclusive Unicode-scalar
+offsets into the part's exact text projection, with an optional JSON pointer;
+`ImageRegionEvidence` identifies the image part and normalized
+canonical-display box; `VideoRegionEvidence` adds an integer presentation
+timestamp in milliseconds; `AudioIntervalEvidence` identifies an audio part
+and a non-empty millisecond interval. Evidence cannot point to a different
+invocation or to a part omitted from the request. If a processor cannot map its
+offset or coordinate frame losslessly to these source parts, that evidence
+form is unavailable for the profile.
+
+#### Result validation and compatibility mapping
+
+Before dispatch, DAR validates the selected binding identity and descriptor
+digest, the exact capability variant, question contracts, unique input-part
+and question IDs, declared output mode, and the receiver's stricter limits.
+After dispatch, it requires the result identity to equal the selected profile;
+decision answer IDs must equal the requested question IDs in order with no
+duplicates or omissions. Every answer discriminant must be allowed by both the
+variant and that question's answer contract. Choices and selections must name
+declared option IDs; numeric values, intervals, boxes, timestamps, durations,
+and probabilities must be finite and within the declared units/bounds. A
+probability vector follows its declared normalized or independent semantics;
+calibration evidence must match the selected material identity. Evidence spans
+must be inside the exact rendered source part, media references must belong to
+the active invocation, video timestamps and audio intervals must fit the
+declared media duration, and spatial values must use the declared canonical
+coordinate frame. Invalid values fail closed before routing or publication.
+
+Legacy `DecisionModelResult` conversion preserves its identity, ordered
+question IDs, choice IDs, score values/order/semantics/calibration ID, and
+abstention state. It does not invent evidence or a richer answer. The external
+v1 text projection remains on its existing façade path, which preserves the
+exact descriptor digest, `OpenAIModelRequest` and `ModelResponse` shapes,
+response-format validation, redaction, timeout/cancellation behavior, and tool
+coordinator re-entry.
+
+#### Admission, material authority, and lifecycle
+
+The host selects and constructs one exact binding before invocation. DAR
+compares the immutable descriptor/profile digest and host attestation, checks
+operation, modality combination, output form, execution mode, permitted use,
+and effective bounds, then validates all handles before materialization. Host
+attestation is an assertion about already-loaded objects, not cryptographic
+proof of their weights or executable code; DAR does not load model assets or
+inspect opaque runtime objects. The host owns model/runtime/processor/codec
+lifetime. DAR owns invocation handles, resolver access, staging, validation,
+publication, redacted errors, and tracing. These model-adapter handles are
+separate public capabilities even if an implementation later reuses internal
+sealed-storage primitives.
+
+The resolver is callable only while its invocation is active and only for
+bound media references; each reference is consumed at most once. The adapter
+may use the returned in-memory value during the call but must not retain it.
+The output publisher accepts only declared modality/format data within the
+effective byte/duration/sample limits, stages it privately, and returns opaque
+staged handles. DAR validates the complete result before atomically promoting
+all staged handles. Any failure, cancellation, or late result discards staged
+outputs; no handle enters workflow state before promotion. Invocation cleanup
+revokes resolver and publisher capabilities, releases reservations, and clears
+DAR-owned temporary buffers. It cannot erase copies or reclaim memory owned by
+a trusted in-process runtime.
+
+Admission failures are rejected before dispatch. Adapter exceptions map to a
+redacted adapter-failure error; malformed results map to a redacted
+result-validation error; cancellation, deadline expiry, and cleanup failure
+retain distinct package-owned error categories. Lifecycle states are
+`rejected`, `completed`, `cancelled`, `deadline_exceeded`, `adapter_failed`,
+`invalid_result`, and `cleanup_failed`. Only `completed` publishes output
+handles; cleanup failure publishes none. Underlying exception text and model
+or media payloads never enter public errors or traces.
+
+Deadline and cancellation are admission/publication controls plus a
+cooperative signal to the host-owned runtime. DAR checks them before dispatch
+and after adapter return, revokes media/output authority when cancellation or
+expiry is observed, suppresses late results, and cleans up DAR-owned temporary
+buffers and staged outputs. This contract does not promise forced termination
+of trusted in-process inference, a hard per-call completion deadline, or
+erasure/reclamation of runtime-owned tensors and caches. The host/runtime owns
+and must evidence working-set/time enforcement and cooperative stop/cleanup
+behavior. A profile without that evidence remains unavailable. An isolated
+worker may additionally be terminated and reaped by its existing owner.
+
+#### Compatibility projections
+
+`dar.external-model.v1` remains byte-for-byte unchanged as a descriptor and
+wire identity. Its in-memory capability projection is generation with text
+input/output, the existing response formats, execution modes, limits, and
+structured-output/tool-calling flags. `ExternalModelAdapterFacade` continues
+to call `create_response(OpenAIModelRequest)`, preserve the same request and
+response types, normalize JSON-schema results, redact metadata, and re-enter
+the existing tool coordinator. The projection shares admission rules without
+adding required fields or multimodal values to v1.
+
+The existing `DecisionModelBinding`, request/result constructors, adapter call
+shape, `DecisionModelUse`, and workflow choice/score routing remain supported.
+An explicit lossless projection maps legacy choice to one selected option,
+legacy score vectors to an ordered tagged score vector with the same semantics
+and calibration ID, and abstention to the empty abstained status. It does not
+infer probability, calibration, media evidence, or typed extraction from a
+legacy result.
+
+#### Six-profile evidence disposition
+
+| Profile(s) | Mapping evidence and design limit |
+| --- | --- |
+| [LFM3-1.7B](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/profile-feasibility/profiles/lfm3-1.7b.md) | Text-to-text generation maps to `ModelGenerationRequest`/`Result`; candidate Transformers `5.26.0.dev0` is not selected. Only cooperative stopping hooks are source-evidenced; no hard in-process cancellation, runtime compatibility, or host object attestation is proved. |
+| [LFM3-VL-2B](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/profile-feasibility/profiles/lfm3-vl-2b.md) | Text/image/video-to-text generation uses the same operation. Candidate video timestamps are derived from sampled frames and formatted to 0.1 seconds; the generic video evidence type remains integer milliseconds, but this source cannot justify finer precision. Runtime, decoder, media limits, and cancellation remain unresolved. |
+| [LFM3-Audio-2B](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/profile-feasibility/profiles/lfm3-audio-2b.md) | Text/audio-to-final-text and/or-audio generation maps to the same result; source-backed decoded audio is mono float at 24 kHz with 12 codec codebooks. Container/encoding and hard size/duration bounds remain unresolved; source rejects custom stopping criteria and non-inert `max_time`. |
+| [LFM3-Omni-2B](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/profile-feasibility/profiles/lfm3-omni-2b.md) | Text/image/video/audio-to-final-text and/or-audio generation maps to the same operation. Only individually documented combinations may be advertised; video timing is sampled/rounded and many modality combinations, limits, and output encoding remain unknown. Source rejects custom stopping criteria and non-inert `max_time`. |
+| [d1-2B](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/profile-feasibility/profiles/d1-2b.md) | Decision mapping must preserve `noul` P(yes), mutually exclusive choice probabilities, independent multi-choice probabilities, ordinal score/readout/distribution, extraction found probabilities, date/number units and quantile interval meaning, and box presence versus localization confidence. JSON spans refer to the rendered JSON state; mapping them to an exact request part and box coordinates to canonical orientation must be proven in ADP-M2. Video evidence and audio intervals are not exposed by this profile source. |
+| [d1-Omni-2B](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/profile-feasibility/profiles/d1-omni-2b.md) | Same typed-answer mapping as d1 with text/JSON, image, and audio input; video remains excluded by the approved adapter spec. Source exposes no audio interval evidence. Object association, runtime compatibility, synchronous cancellation, and source-part/coordinate mapping remain unresolved. |
+
+The three candidate Transformers versions remain per-profile evidence, not a
+selected shared runtime or dependency lock. The adapter may require separate
+optional environments; ADP-M2 must name the supported packaging choice. No
+profile is presently available or qualified. Any d1 value or evidence form
+that cannot be mapped losslessly remains unsupported for that profile and is
+returned to D1.3 for a contract/scope decision if it conflicts with the
+approved required answer coverage.
+
+**Lifecycle decision recorded — 2026-12-01:** The user selected host-owned
+in-process runtimes with cooperative cancellation and narrower DAR guarantees.
+The spec now distinguishes receiver-enforced DAR-owned data/buffer bounds and
+publication controls from host/runtime-enforced working-set and execution-time
+limits. DAR signals cancellation, revokes resolver/output authority, suppresses
+late results, and cleans DAR-owned buffers and staged outputs; it cannot force
+stop in-process inference or reclaim runtime-owned memory. Host/runtime evidence
+is required before a profile is available.
+
+Other owners: runtime owners must demonstrate cancellation and cleanup or leave
+the profile unavailable; ADP-M2 must resolve decoded-video timing, audio
+publication format/bounds, d1 JSON-part identity and spatial transforms, and
+per-profile dependency packaging. These remain unproven by the candidate design.
+
+**Candidate-design audit — 2026-12-01:** an independent documentary audit found
+that independent modality/output sets could over-admit combinations, d1
+numeric extraction and multi-box results needed explicit states/fields, and
+media-handle issuer/material bindings needed to be stated. The candidate design
+above now records an exact capability-variant relation, nullable parse-state
+answers and collection-level spatial measures, and receiver-private issuer and
+material bindings. These clarify FR-001/003/004/006/007 without changing
+approved acceptance criteria. The lifecycle boundary is now explicit in the
+approved spec amendment above; no known contract-level D1.2 blocker remains.
 
 ## Scope and ownership
 
@@ -96,7 +335,7 @@ separate approval gate.
    trusted in-process adapter. Untrusted code requires an existing isolated
    worker boundary.
 
-### Design decisions required before API freeze
+### Design decisions required before provisional API freeze
 
 M1 must record the public type/module names and settle these mechanics against
 current code before any contract implementation begins:
@@ -137,18 +376,28 @@ helpers, their specs, and package exports.
    version change. Record any unresolved runtime or semantic facts that could
    change the generic contract; do not freeze over them.
 
-**Exit:** reviewed design note resolves the open API names and lifecycle seam;
-ADP-M1 has supplied pinned source evidence for all six profiles' declared
-modalities and answer semantics; no unresolved fact that could change the
-generic contract is carried forward; no workflow-runner ownership leaks into
-client adapters. If semantics differ from the approved spec, obtain a spec
-amendment before continuing.
+**Provisional freeze (D1.2):** the design record resolves public names, API
+shapes, compatibility, host/media authority, lifecycle, and typed-answer
+semantics against D1.1 and all six pinned ADP-M1 records. For each remaining
+unknown, state whether it could change the generic contract or only profile
+availability/qualification, with an owner. Do not freeze over a generic
+contract or authority gap; reconcile any required semantic change with the
+approved spec before continuing.
+
+**DAR-M1 exit (D1.3–D1.4):** the provisional design has been reviewed against
+the adapter's six-profile mapping and accepted, or any affected D1.2 decision
+has been reopened and reconciled; no known semantic or authority gap remains,
+and no workflow-runner ownership leaks into client adapters. Runtime
+compatibility and qualification unknowns may remain only as explicit profile
+availability blockers when they do not change generic contract semantics.
 
 ### DAR-M2 — Add shared capabilities and Python operation contracts
 
-**Dependencies:** DAR-M1 and a reviewed provisional ADP-M2 mapping of all six
-profiles to the frozen design. A mapping gap stops contract implementation
-until the DAR and adapter plans/specs are reconciled.
+**Dependencies:** D1.2 provisional design freeze and D1.3 review, plus a
+reviewed provisional ADP-M2 mapping of all six profiles. A generic contract,
+semantic, or authority gap stops contract implementation until the DAR and
+adapter plans/specs are reconciled. Profile feasibility/qualification blockers
+remain explicit and do not imply support.
 
 **Touch points:** package-owned model adapter contract module, `__init__.py`,
 `external_adapter.py`, `decision_models.py`, and focused contract tests.
@@ -244,8 +493,8 @@ publication remains separately gated.
 | Work | May start when | Must wait for |
 | --- | --- | --- |
 | ADP-M1 backend/profile feasibility research | Both specs and plans approved; discovery tasks separately approved | Provide pinned modality and answer-semantic evidence before DAR-M1 freezes; unknown runtime feasibility remains an implementation stop condition |
-| DAR-M1 API/material-lifecycle design | Both plans approved; discovery/design tasks approved | Relevant ADP-M1 semantic evidence; unresolved contract-changing facts block M1 exit |
-| ADP-M2 provisional profile-to-contract mapping | DAR-M1 design frozen | Complete and review all six rows before DAR-M2 starts; any semantic gap returns to DAR-M1/spec reconciliation |
+| DAR-M1 API/material-lifecycle design | Both plans and discovery/design task lists approved | D1.2 provisionally freezes the design from ADP-M1 evidence; D1.3 reviews the six-profile mapping before M1 exit; contract-changing gaps return to spec reconciliation |
+| ADP-M2 provisional profile-to-contract mapping | D1.2 provisional design freeze | Complete all six rows and distinguish contract/authority gaps from profile feasibility/qualification blockers before DAR-M2 starts |
 | ADP-M2 final mapping recheck | DAR-M2, DAR-M3, DAR-M4 exports, validators, and contract-test results available | Complete before DAR-M5 exit and before ADP-M3 implementation; does not depend on the M5 interoperability fixture |
 | ADP-M3 adapter implementation | DAR-M2, DAR-M3, and DAR-M4 complete and consumable package available | No adapter-local imitation of pending DAR types |
 | ADP-M4 six-profile qualification | ADP-M3 fake-backed profiles pass | Exact checkpoint, processor, and runtime revisions admitted for each profile |
@@ -352,3 +601,20 @@ changes affect task decomposition and ownership only; the approved requirements
 and plan milestones remain unchanged. The user approved both discovery/design
 task lists on 2026-12-01. Later implementation tasks and source changes remain
 gated on a separate approval.
+
+## Discovery execution reconciliation — 2026-12-01
+
+D1.1 is complete and its source route table is recorded above. The sibling
+ADP-M1 matrix and six pinned profile records are now complete; all six remain
+unresolved for runtime or host/material reasons documented in
+[`profile-feasibility.md`](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/profile-feasibility.md).
+These records establish source-backed declared modality and answer facts, not
+runtime compatibility or qualification. D1.2 is complete. The adapter
+maintainer completed the provisional six-profile mapping, and the DAR owner
+accepted it at D1.3; no generic semantic or authority gap requires reopening
+the design. Cross-repository documentary reconciliation confirmed both
+repositories' lifecycle wording and cross-links. D1.4 remains open for
+repository-owned implementation task lists. All six profiles remain
+unresolved/unavailable pending host/runtime and media evidence. No feature
+requirements, modality scope, or acceptance criteria changed. Source
+implementation remains gated on separate task lists and user approval.

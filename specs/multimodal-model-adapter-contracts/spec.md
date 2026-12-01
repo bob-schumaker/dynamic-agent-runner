@@ -44,10 +44,12 @@ validated typed answers without exposing provider payloads to workflows.
 DAR adds public Python value contracts for provider-neutral identity,
 capabilities, and input parts, plus separate generation and decision adapter
 protocols. DAR owns pre-dispatch validation, media-handle
-binding/materialization, execution limits, deadline and cancellation
-propagation, result validation, and redaction. Adapters own runtime selection,
-model-specific preprocessing/postprocessing, and translation to and from
-provider APIs.
+binding/materialization, receiver-enforced input/output bounds, cooperative
+cancellation signaling, invocation-authority revocation, late-result
+suppression, result validation, and redaction. The host owns the in-process
+runtime and its working-set and execution-time enforcement, including
+cooperative stop behavior. Adapters own model-specific preprocessing and
+postprocessing and translation to and from provider APIs.
 
 The contract vocabulary for media inputs and capability profiles may be shared
 between generation and decision operations. Generation and decision remain
@@ -113,9 +115,14 @@ external model adapter.
   calibrated probability carries its declared calibration basis.
 - **[MUST] FR-008 — Fail-closed lifecycle:** The adapter receives only
   DAR-approved request values and scoped input materialization capability. DAR
-  owns preflight, deadline, cancellation, resource enforcement, redacted errors,
-  tracing, cleanup, and exact adapter/model identity. No fallback or second
-  adapter dispatch occurs after selection.
+  owns preflight, its own byte/token/count limits, cancellation signaling,
+  resolver/output authority revocation, late-result suppression, cleanup of
+  DAR-owned buffers and staged outputs, redacted errors, tracing, and exact
+  adapter/model identity. The host owns in-process runtime working-set and
+  execution-time enforcement and must provide evidence that its runtime
+  responds to cooperative cancellation and performs its declared cleanup. DAR
+  does not promise forced termination or reclamation of runtime-owned memory.
+  No fallback or second adapter dispatch occurs after selection.
 - **[MUST] FR-009 — Existing decisions:** Existing text/JSON decision adapters
   continue to use the current choice/score behavior or an explicit compatibility
   mapping. Existing inputs/results are not reinterpreted as multimodal or
@@ -137,9 +144,11 @@ external model adapter.
   selected adapter, DAR rejects it before materialization or model dispatch.
 - **AC-003:** Given a request with valid text plus receiver-bound media handles,
   the adapter can resolve only material bound to that invocation. After any
-  terminal path, resolution authority is revoked and replay fails. The
-  in-process adapter contract prohibits retaining copies; secure erasure is
-  guaranteed only by termination of an applicable isolated worker.
+  terminal path, resolution and output authority is revoked, replay fails,
+  late results are suppressed, and DAR-owned temporary buffers and staged
+  outputs are cleaned up. The in-process adapter contract prohibits retaining
+  copies, but DAR cannot enforce that prohibition or securely erase runtime-
+  owned copies; runtime lifecycle evidence is a host responsibility.
 - **AC-004:** Given malformed, stale, mismatched, oversized, or wrong-modality
   media handles, DAR rejects the request and emits no media bytes or secret
   values in diagnostics.
@@ -153,8 +162,10 @@ external model adapter.
   external adapters retain their current public compatibility surface and pass
   deterministic fake-backed contract tests.
 - **AC-007:** Tests prove that capability rejection, material mismatch,
-  deadline, cancellation, malformed result, and adapter failure preserve DAR's
-  current bounded lifecycle, cleanup, and redaction guarantees.
+  deadline, cancellation signaling, malformed result, and adapter failure
+  preserve DAR's receiver-enforced limits, authority revocation, late-result
+  suppression, DAR-owned cleanup, and redaction guarantees. They do not assert
+  forced termination or runtime-memory reclamation for in-process adapters.
 - **AC-008:** Before DAR declares this feature complete, a reviewed six-profile
   mapping record identifies each LFM3 target's operation, input/output
   modalities, output forms, and d1 answer semantics against the exported DAR
@@ -168,8 +179,14 @@ external model adapter.
 
 ## Non-functional requirements
 
-- **[MUST] NFR-001:** Contract validation and media access are bounded by
-  receiver-configured byte, token, count, time, and memory limits.
+- **[MUST] NFR-001:** DAR enforces receiver-configured byte, token, count, and
+  other declared limits over data and buffers it owns, including staged output
+  limits. In-process runtime working-set and execution-time limits are enforced
+  by the host/runtime and evidenced during profile qualification. DAR propagates
+  deadlines and cooperative cancellation, revokes authority, and suppresses
+  late publication; it does not guarantee hard in-process termination or
+  runtime-memory reclamation. A profile without sufficient host/runtime
+  evidence remains unavailable.
 - **[MUST] NFR-002:** Model/provider payloads, secrets, raw bytes, local paths,
   and unreviewed runtime objects are excluded from traces, receipts, and
   package-owned error messages.
@@ -276,3 +293,18 @@ The coordinated discovery/design task lists passed review-to-readiness on
 profile sequencing, and repository edit ownership; no requirement or acceptance
 criterion changed. The user approved both discovery/design task lists on
 2026-12-01; implementation tasks and source changes remain separately gated.
+
+Post-discovery review on 2026-12-01 records D1.1's source route table and the
+sibling adapter's pinned ADP-M1 evidence as inputs to D1.2. All six candidate
+profiles remain unresolved and unqualified. D1.2 will distinguish generic
+contract decisions from profile availability/qualification blockers; D1.3 will
+review the provisional design against the six-profile mapping before DAR-M1
+closes. No requirement, acceptance criterion, or ownership boundary changed.
+
+On 2026-12-01 the user selected host-owned in-process runtimes with cooperative
+cancellation and narrower DAR guarantees. FR-008, AC-003, AC-007, and NFR-001
+now assign DAR-owned bounds, authority revocation, late-result suppression, and
+DAR-owned cleanup to DAR; the host/runtime owns runtime working-set and
+execution-time enforcement and supplies lifecycle evidence. No hard in-process
+termination or runtime-memory reclamation is promised. This resolves the
+contract-level lifecycle choice; profile availability remains evidence-gated.
