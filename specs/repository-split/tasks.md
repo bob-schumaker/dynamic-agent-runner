@@ -641,6 +641,10 @@ is complete, with final packaging afterward.
     the adapter and API cleanup in T014d.
   - [ ] T014d Remove the remaining transferred adapter implementations and
     reconcile package exports, dependencies, docs, and versioned entry points.
+    First slice: the OpenAI-compatible adapter module, its DAR-only tests, and
+    eight DAR root exports were removed after 15 destination distribution and
+    fake-transport tests passed; 177 affected DAR external-adapter and
+    local-model tests pass, and README examples now import the sibling package.
   - Evidence: DAR runs without siblings, has no duplicate moved implementation,
     no moved floorplan/Fastmail task behavior remains in DAR, and every affected
     public entry point follows the approved retain/bridge/versioned-move/retire

@@ -38,7 +38,7 @@ manifest failure remains documented and out of split scope.
 
 | Source path or symbol | Owner | Rationale and destination/disposition |
 | --- | --- | --- |
-| `src/dynamic_agent_runner/openai_compatible_external.py` | `ADAPTERS` | Reusable sync/async provider adapter and factories on `DARExternalAdapterProtocol`; whole module and `tests/test_openai_compatible_external.py` move to the adapter package. |
+| `src/dynamic_agent_runner/openai_compatible_external.py` | `ADAPTERS` | Reusable sync/async provider adapter and factories on `DARExternalAdapterProtocol`; moved with its tests to the adapter package and removed from DAR under T014d after installed-wheel acceptance. |
 | `src/dynamic_agent_runner/apple_foundation_models.py:create_apple_foundation_external_adapter` | `ADAPTERS` symbol; rest `DAR` | T008b1 extracted the wrapper to `dynamic_agent_adapters.native_external`; it uses public Apple adapter/config/preflight types. Native Apple model loading, host policy, preflight implementation, and local adapter stay in DAR until T014's source-removal gate. Function-level provenance is checked with `git log -L` because the source is mixed. |
 | `src/dynamic_agent_runner/local_models.py:create_llama_cpp_external_adapter` | `ADAPTERS` symbol; rest `DAR` | T008b1 extracted the wrapper to `dynamic_agent_adapters.native_external`; it uses public llama.cpp adapter/config/fingerprint types. Keep native loading, endpoint helpers, model-material resolution, local availability, and embedding types in DAR until T014's source-removal gate. Function-level provenance is checked with `git log -L` because the source is mixed. |
 | `src/dynamic_agent_runner/mlx_models.py:create_mlx_external_adapter`, `create_mlx_async_external_adapter`, `_create_mlx_external_descriptor`, `_mlx_health` | `ADAPTERS` symbols; rest `DAR` | The external wrapper factories now live in `dynamic_agent_adapters.native_external` and use public DAR metadata/health helpers. Keep MLX model loading and generic runtime in DAR. Since the source is mixed, preserve provenance with `git log -L`/`git blame`; do not copy the whole DAR file's history into the adapter repository. |
@@ -62,42 +62,35 @@ manifest failure remains documented and out of split scope.
 
 ### Public imports, commands, and references
 
-- `src/dynamic_agent_runner/__init__.py` exports to move (versioned move; no
-  reverse-dependency shim): `AsyncOpenAICompatibleExternalAdapter`,
-  `OpenAICompatibleAsyncTransport`, `OpenAICompatibleExternalAdapter`,
-  `OpenAICompatibleExternalConfig`, `OpenAICompatibleSyncTransport`,
-  `create_async_openai_compatible_external_adapter`,
-  `create_openai_compatible_external_adapter`, and `validate_external_base_url`;
-  `create_apple_foundation_external_adapter`;
-  `create_llama_cpp_external_adapter`; `create_mlx_external_adapter` and
-  `create_mlx_async_external_adapter`; and
-  `PINNED_QWEN3_MLX_MODEL_ID`, `Qwen3MLXBackend`, `Qwen3MLXToolCodec`,
-  `create_qwen3_mlx_local_adapter`, and
-  `create_qwen3_mlx_local_async_adapter`. T007 verified the OpenAI-compatible
-  adapter's eight public exports in the sibling package `__all__`; T008's
-  mixed-wrapper exports now use the public APIs documented in the adapter
-  package. Installed local validation wheels pass; released-version support
+- The OpenAI-compatible adapter's eight `src/dynamic_agent_runner/__init__.py`
+  exports and module were removed under T014d after installed-wheel acceptance
+  (versioned move; no reverse-dependency shim). Its eight exports remain public
+  from the adapter package.
+- Remaining public exports to move are `create_apple_foundation_external_adapter`,
+  `create_llama_cpp_external_adapter`, `create_mlx_external_adapter`,
+  `create_mlx_async_external_adapter`, `PINNED_QWEN3_MLX_MODEL_ID`,
+  `Qwen3MLXBackend`, `Qwen3MLXToolCodec`, `create_qwen3_mlx_local_adapter`, and
+  `create_qwen3_mlx_local_async_adapter`. T008's mixed-wrapper exports use the
+  public APIs documented in the adapter package; released-version support
   remains governed by T009.
 - Module-path imports of all six decision adapters are versioned moves. The
-  `DecisionModelAdapter` protocol, `DecisionModelBinding`, and DAR host-facing
-  executor remain public in DAR.
+  generic `DecisionModelAdapter` protocol, `DecisionModelBinding`, and
+  DAR host-facing executor remain in DAR.
 - `dar-workflow configure-fastmail-triage-llama-cpp` is an `EXAMPLES` command
   move. General `dynamic-agent-runner`, `dar-package`, `dar-workflow`, and
   `dar-workflow-run` commands remain DAR.
-- `README.md`, `docs/files/python-api.rst`, and `docs/files/validation-and-testing.rst`
-  are mixed DAR docs: move adapter-specific how-to sections to ADAPTERS,
-  retain generic contracts in DAR, and replace floorplan/Fastmail evidence
-  references with canonical examples links. The current “no Fastmail live
-  receipt” sentence conflicts with accepted Fastmail v4 evidence and must be
-  reconciled.
+- `README.md`, `docs/files/python-api.rst`, and
+  `docs/files/validation-and-testing.rst` are mixed DAR docs. Move
+  adapter-specific how-to sections to ADAPTERS, retain generic contracts in
+  DAR, and point floorplan/Fastmail evidence to the canonical examples corpus.
 - `specs/fastmail-inbox-triage/**` moves to EXAMPLES with its redacted receipt.
   Keep `specs/multimodal-model-runner-protocol/**` and
-  `specs/natural-language-workflow-authoring/**` as DAR canonical contract
-  corpora, updating floorplan implementation/evidence links. Keep
+  `specs/natural-language-workflow-authoring/**` as DAR canonical contracts,
+  updating implementation/evidence links. Keep
   `specs/external-model-adapter-protocol/**`,
   `specs/model-execution-plugin-interface/**`,
   `specs/local-model-runner-interface/**`, and
-  `specs/mlx-local-embedding-adapter/**` in DAR as contract/admission authority.
+  `specs/mlx-local-embedding-adapter/**` in DAR as contract authority.
 - Move adapter implementation corpora
   `specs/openai-compatible-external-adapter/**`,
   `specs/native-model-adapter-migration/**`,
@@ -105,26 +98,12 @@ manifest failure remains documented and out of split scope.
   `specs/litellm-decision-model-adapter/**`, and
   `specs/decision-model-support/references/jev-style-local-options.md` to
   ADAPTERS. Keep `specs/mlx-local-model-adapter/**` and
-  `specs/apple-foundation-model-adapter/**` as DAR canonical runtime/API
-  corpora, extracting only their external-wrapper implementation guidance to
-  adapter docs and preserving provenance links. Keep
-  `specs/decision-model-support/{spec,plan,tasks,validation}.md`
-  as mixed DAR canonical history with section-level cross-links; move its
-  comparative `model-evaluation.md` and experimental evidence to EXAMPLES,
-  with the adapter technical qualification receipts linked to their canonical
-  ADAPTERS location. `specs/README.md` remains DAR's index and links to sibling
-  canonical material after bootstrap.
-- Keep `specs/model-interface-parity/**`,
-  `specs/live-model-interface-acceptance/**`, and
-  `specs/workflow-model-support-matrix/**` in DAR as generic contract/evidence
-  corpora; move task-specific Fastmail/floorplan test cases and links to the
-  examples repository. The matrix spec's mixed WMS history remains canonical
-  in DAR with links rather than duplicate editable copies.
-
-## Test-ID and destination crosswalk
-
-Unless stated otherwise, destination test function names stay unchanged. Test
-case IDs below are pytest node IDs without parametrized generated suffixes.
+  `specs/apple-foundation-model-adapter/**` as DAR runtime/API authorities,
+  extracting external-wrapper implementation guidance to adapter docs.
+- Keep `specs/decision-model-support/{spec,plan,tasks,validation}.md` as mixed
+  DAR history with section-level cross-links; move its comparative
+  `model-evaluation.md` and experimental evidence to EXAMPLES, with adapter
+  qualification receipts linked to their canonical ADAPTERS location.
 
 ### `EXAMPLES` test IDs
 

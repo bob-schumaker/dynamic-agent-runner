@@ -357,7 +357,7 @@ For a direct BYOM adapter with strict single-model identity and no registry or
 CLI lifecycle, use the explicit external factory:
 
 ```python
-from dynamic_agent_runner import (
+from dynamic_agent_adapters import (
     OpenAICompatibleExternalConfig,
     create_openai_compatible_external_adapter,
 )

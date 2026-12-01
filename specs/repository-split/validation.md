@@ -508,6 +508,16 @@ warning-as-error Sphinx build, pre-commit, and `git diff --check` passed. No
 live MPS/model probe ran. Remaining model-specific Qwen references in DAR are
 tracked under T014d's adapter and public-API cleanup.
 
+### 2026-11-30 T014d OpenAI-compatible adapter removal
+
+Before removal, the adapter repository's installed-wheel distribution and
+fake-transport checks passed (15). DAR no longer contains the duplicate
+OpenAI-compatible adapter module or its focused test file, and its eight root
+exports were removed under the approved versioned-move policy. The DAR README
+sample imports from `dynamic_agent_adapters`. The focused DAR external-adapter
+protocol, registry, CLI, and local-model suites passed (177); Ruff, pre-commit,
+docs build, and `git diff --check` passed. No endpoint was contacted.
+
 ## T008c Qwen3 MLX codec and qualification runner (2026-11-27)
 
 The Qwen3 tool codec/backend and manual model-interface matrix runner are now
