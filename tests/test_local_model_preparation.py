@@ -58,6 +58,35 @@ def _transformers_peft_recipe() -> object:
 QWEN25_VL_3B_FLOORPLAN_GRPO_TRANSFORMERS_PEFT_RECIPE = _transformers_peft_recipe()
 
 
+def _transformers_materials_mapping() -> dict[str, object]:
+    recipe = _transformers_peft_recipe()
+    return {
+        "format_version": 3,
+        "logical_model_id": recipe.model_id,
+        "runner_contract": {"id": "transformers-generate-v1", "version": "1"},
+        "loader_profile_contract": {
+            "id": "transformers-peft-single-image-v1",
+            "version": "1",
+        },
+        "preparation": [],
+        "sources": sorted(
+            [
+                {
+                    "filename": artifact.filename,
+                    "group": artifact.group,
+                    "repository": artifact.repo_id,
+                    "revision": artifact.revision,
+                    "role": artifact.role,
+                    "sha256": artifact.sha256,
+                    "source_type": "huggingface_file",
+                }
+                for artifact in recipe.artifacts
+            ],
+            key=lambda source: source["role"],
+        ),
+    }
+
+
 def _recipe() -> object:
     from dynamic_agent_runner.local_model_preparation import (
         LocalModelArtifact,
@@ -202,15 +231,7 @@ def test_sealed_transformers_lock_derives_the_closed_preparation_recipe() -> Non
         parse_model_dependency_lock,
     )
 
-    fixture = (
-        Path(__file__).parent
-        / "fixtures"
-        / "natural-language-workflow-authoring"
-        / "floorplan-svg"
-    )
-    lock = parse_model_dependency_lock(
-        json.loads((fixture / "model-materials.json").read_text(encoding="utf-8"))
-    )
+    lock = parse_model_dependency_lock(_transformers_materials_mapping())
     binding = ModelExecutionBinding(
         logical_model_id=lock.logical_model_id,
         runner_contract_id=lock.runner_contract.contract_id,
@@ -491,13 +512,7 @@ def test_prepared_transformers_host_uses_the_host_bound_local_store(
         ModelMaterialSource,
     )
 
-    fixture = (
-        Path(__file__).parent
-        / "fixtures"
-        / "natural-language-workflow-authoring"
-        / "floorplan-svg"
-    )
-    original = json.loads((fixture / "model-materials.json").read_text("utf-8"))
+    original = _transformers_materials_mapping()
     store = host_model_content_store(tmp_path / "host")
     sources = []
     expected_content = {}

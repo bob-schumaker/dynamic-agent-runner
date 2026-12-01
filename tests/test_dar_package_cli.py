@@ -958,7 +958,7 @@ def test_invoke_dry_run_returns_a_resolved_registration_receipt(
     assert stderr.getvalue() == ""
 
 
-def test_invoke_passes_a_floorplan_image_to_saved_host_composition(
+def test_invoke_passes_workspace_files_to_saved_host_composition(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class Host:
@@ -968,7 +968,7 @@ def test_invoke_passes_a_floorplan_image_to_saved_host_composition(
             workspace_files: tuple[Path, ...],
             **_kwargs: object,
         ) -> object:
-            assert workspace_files == (Path("/private/input/floorplan.png"),)
+            assert workspace_files == (Path("/private/input/image.png"),)
             return type(
                 "Result",
                 (),
@@ -988,12 +988,12 @@ def test_invoke_passes_a_floorplan_image_to_saved_host_composition(
             [
                 "invoke",
                 "--package-name",
-                "floorplan-from-image",
+                "image-workflow",
                 "--prompt-stdin",
                 "--workspace-file",
-                "/private/input/floorplan.png",
+                "/private/input/image.png",
             ],
-            stdin=StringIO("Turn this image into a floorplan."),
+            stdin=StringIO("Describe this image."),
             stdout=stdout,
             stderr=stderr,
         )

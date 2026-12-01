@@ -3433,46 +3433,6 @@ def test_runner_clears_converter_payload_and_records_cancellation(
     assert runner.traces()[-1].status == "failed"
 
 
-def test_floorplan_run_validates_shaped_terminal_output_after_image_delivery(
-    tmp_path: Path,
-) -> None:
-    validated: list[bytes] = []
-    runner, preparation, registration, _, _ = _runner(
-        tmp_path,
-        vision=True,
-        terminal_validator=True,
-        package_model="qwen25-vl-3b-floorplan-grpo",
-        artifact_verifier=VisionArtifactVerifier(),
-        response_content='<svg xmlns="http://www.w3.org/2000/svg"/>',
-        local_tool_executor=lambda _command, content, _timeout: (
-            validated.append(content)
-            or (
-                b'{"valid":true}' if content.startswith(b"<svg") else b'{"valid":false}'
-            )
-        ),
-    )
-    prepared = preparation.prepare(
-        workflow_id=registration.workflow_id,
-        prompt="Create a floorplan.",
-        workspace_artifact_ids=("v1.source-image",),
-        now=NOW,
-    )
-
-    result = runner.run(
-        RunDarWorkflowRequest.from_mapping(
-            {
-                "format_version": 1,
-                "workflow_id": registration.workflow_id,
-                "prepared_input_id": prepared.prepared_input_id,
-            }
-        ),
-        now=NOW,
-    )
-
-    assert result.output == {"message": '<svg xmlns="http://www.w3.org/2000/svg"/>'}
-    assert validated == [b'<svg xmlns="http://www.w3.org/2000/svg"/>']
-
-
 def test_runner_rejects_terminal_output_that_misses_registered_contract_field(
     tmp_path: Path,
 ) -> None:

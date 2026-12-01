@@ -494,6 +494,20 @@ search found no Fastmail-specific references under DAR `src/`, `tests/`, or
 `scripts/`; cross-repository links and historical WMS evidence point to the
 examples-owned acceptance corpus.
 
+### 2026-11-30 T014c floorplan probe and fixture cleanup
+
+Removed DAR's duplicate floorplan MPS probe module and command, the 11-file
+floorplan workflow fixture, and its dedicated probe, fixture, and converter
+tests. The floorplan terminal-output case was removed from the mixed DAR runner
+suite; its destination case remains in examples. Two generic local-model
+preparation checks now build synthetic material mappings instead of reading
+the task fixture, and the saved-host CLI test uses a generic image workflow.
+Examples floorplan acceptance passed (24 tests); the affected DAR preparation,
+package CLI, runner, and multimodal suites passed (166). Ruff passed. The
+warning-as-error Sphinx build, pre-commit, and `git diff --check` passed. No
+live MPS/model probe ran. Remaining model-specific Qwen references in DAR are
+tracked under T014d's adapter and public-API cleanup.
+
 ## T008c Qwen3 MLX codec and qualification runner (2026-11-27)
 
 The Qwen3 tool codec/backend and manual model-interface matrix runner are now

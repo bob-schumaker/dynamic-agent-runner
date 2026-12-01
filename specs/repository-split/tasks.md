@@ -630,8 +630,15 @@ is complete, with final packaging afterward.
     The generic DAR support classifier remains. Focused examples Fastmail tests
     pass (28); DAR matrix/MCP tests pass (26); docs build, Ruff, pre-commit, and
     diff checks pass.
-  - [ ] T014c Remove transferred floorplan probe, script, fixtures, tests, and
-    implementation-specific documentation from DAR.
+  - [x] T014c Remove transferred floorplan probe, script, fixtures, tests, and
+    implementation-specific documentation from DAR. The duplicate probe,
+    command, task fixture, and dedicated tests are removed; the floorplan
+    terminal-output case moved out of the mixed runner suite, while generic
+    preparation and saved-invocation tests now use synthetic materials.
+    Examples floorplan acceptance passes (24), affected DAR suites pass (166),
+    and Ruff, Sphinx, pre-commit, and diff checks pass. Remaining Qwen and
+    floorplan identifiers in generic model/authoring coverage are tracked with
+    the adapter and API cleanup in T014d.
   - [ ] T014d Remove the remaining transferred adapter implementations and
     reconcile package exports, dependencies, docs, and versioned entry points.
   - Evidence: DAR runs without siblings, has no duplicate moved implementation,
