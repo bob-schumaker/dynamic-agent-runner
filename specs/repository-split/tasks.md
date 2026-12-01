@@ -648,6 +648,10 @@ is complete, with final packaging afterward.
     Second slice: native Apple, llama.cpp, and MLX external-wrapper factories
     and their focused DAR test file were removed after 18 destination tests
     passed; 380 affected DAR tests pass.
+    Third slice: Qwen3 MLX adapter module, direct script copy, root exports,
+    and mapped mixed-suite tests were removed after 17 destination tests
+    passed; generic MLX tests remain in DAR. Its Qwen3 README/API example now
+    imports the sibling package. The two affected DAR suites pass (313 tests).
   - Evidence: DAR runs without siblings, has no duplicate moved implementation,
     no moved floorplan/Fastmail task behavior remains in DAR, and every affected
     public entry point follows the approved retain/bridge/versioned-move/retire

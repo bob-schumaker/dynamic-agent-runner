@@ -527,6 +527,17 @@ their four root exports, and the duplicate focused test file. The retained DAR
 Apple, local-model, MLX, and external-adapter suites passed (380). No live model
 or provider call ran.
 
+### 2026-11-30 T014d Qwen3 MLX adapter removal
+
+The adapter destination's Qwen3 codec, executor, and distribution suites
+passed (17). DAR's duplicate Qwen3 MLX implementation, matrix command, root
+exports, and mapped Qwen3 cases from mixed MLX/executor tests were removed.
+The additional Qwen3-specific parity test was retired with its adapter-specific
+coverage represented by the destination codec/executor tests; the generic
+stock-MLX parity test remains in DAR. The affected DAR MLX and executor suites
+passed (313); Ruff, docs build, pre-commit, and `git diff --check` passed. No
+live MLX model or qualification ran.
+
 ## T008c Qwen3 MLX codec and qualification runner (2026-11-27)
 
 The Qwen3 tool codec/backend and manual model-interface matrix runner are now

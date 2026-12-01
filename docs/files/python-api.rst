@@ -417,7 +417,8 @@ backends, or mutable configuration. Health reports only ``ready``,
 results never authorize execution; the native adapter repeats platform,
 material, identity, codec, and request checks when invoked.
 
-For the pinned ``mlx-community/Qwen3-4B-Instruct-2507-nvfp4`` artifact at
+The adapter package provides helpers for the pinned
+``mlx-community/Qwen3-4B-Instruct-2507-nvfp4`` artifact at
 revision ``111ab717db337468c86004a79bd9df19c6e3986d``,
 ``create_qwen3_mlx_local_adapter(...)`` and
 ``create_qwen3_mlx_local_async_adapter(...)`` package a strict native-envelope
@@ -429,9 +430,9 @@ passes its ``(model, tokenizer)`` pair; ``expected_model_id`` must be
 
    from mlx_lm import load
 
-   from dynamic_agent_runner import (
+   from dynamic_agent_runner import MLXLocalModelConfig
+   from dynamic_agent_adapters import (
        PINNED_QWEN3_MLX_MODEL_ID,
-       MLXLocalModelConfig,
        create_qwen3_mlx_local_adapter,
        create_qwen3_mlx_local_async_adapter,
    )

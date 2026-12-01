@@ -42,7 +42,7 @@ manifest failure remains documented and out of split scope.
 | `src/dynamic_agent_runner/apple_foundation_models.py:create_apple_foundation_external_adapter` | `ADAPTERS` symbol; rest `DAR` | T008b1 extracted the wrapper to `dynamic_agent_adapters.native_external`; its DAR source symbol and focused migration tests were removed under T014d after destination acceptance. Native Apple model loading, host policy, preflight implementation, and local adapter stay in DAR. |
 | `src/dynamic_agent_runner/local_models.py:create_llama_cpp_external_adapter` | `ADAPTERS` symbol; rest `DAR` | T008b1 extracted the wrapper to `dynamic_agent_adapters.native_external`; its DAR source symbol and focused migration tests were removed under T014d after destination acceptance. Native loading, endpoint helpers, model-material resolution, local availability, and embedding types stay in DAR. |
 | `src/dynamic_agent_runner/mlx_models.py:create_mlx_external_adapter`, `create_mlx_async_external_adapter`, `_create_mlx_external_descriptor`, `_mlx_health` | `ADAPTERS` symbols; rest `DAR` | The external wrapper factories live in `dynamic_agent_adapters.native_external`; their DAR source symbols and focused migration tests were removed under T014d after destination acceptance. MLX model loading, generic runtime, and public metadata/health helpers remain DAR. |
-| `src/dynamic_agent_runner/qwen3_mlx_tools.py` and its five root exports | `ADAPTERS` | Moved to `dynamic_agent_adapters.qwen3_mlx_tools` and package root, with optional `mlx` extra and fake-only installed-wheel coverage through DAR 0.1.28. Filtered module/spec history is preserved on sibling ref `history/qwen3`; mixed Qwen tests extracted from `test_mlx_models.py` and `test_executor.py` have path-history exceptions documented in `specs/mlx-local-model-tool-use/history.md`. No live MLX qualification ran. |
+| `src/dynamic_agent_runner/qwen3_mlx_tools.py` and its five root exports | `ADAPTERS` | Moved to `dynamic_agent_adapters.qwen3_mlx_tools` and package root, with optional `mlx` extra and fake-only installed-wheel coverage through DAR 0.1.28. The DAR module, exports, script copy, and mapped tests were removed under T014d. Filtered module/spec history is preserved on sibling ref `history/qwen3`; no live MLX qualification ran. |
 | `workflow_host/{jevstyle,julia1,kev,laya_mlx,litellm,von}_decision_adapter.py` | `ADAPTERS` | Reusable model/provider translations implementing public `DecisionModelAdapter`; keep generic decision protocol, host routing, admission, and conformance in DAR. `jevstyle_decision_adapter.py` additionally uses the public `ModelExecutionBinding`; verify its import through the installed DAR wheel before extraction. |
 | `workflow_host/fastmail_triage_report.py` | `EXAMPLES` | Task-specific report parser moved to `src/dynamic_agent_examples/fastmail/report.py` and the DAR source copy was removed under T014b. The host semantic binding constructor, direct model module, live probe module, and support command were removed after v6 generic host-runtime acceptance; their examples implementations remain canonical. Filtered history is preserved on `history/fastmail-runtime`. |
 | `workflow_host/floorplan_mps_completion_probe.py` | `EXAMPLES` | Task-specific floorplan probe moved to `src/dynamic_agent_examples/floorplan/probe.py`; DAR duplicate removed under T014c after destination acceptance. |
@@ -55,7 +55,7 @@ manifest failure remains documented and out of split scope.
 | Accepted Fastmail v4 authored workflow package (`fastmail-inbox-triage-qwen-v4`, digest `ce7f3d349745ee113ed6d11584cb58e87bdc896a2b1625babcbc9f7ed46a54ec`) | `EXAMPLES`, recovered | Exact five-file package copied from host DAR authoring staging into `dynamic-agent-examples/examples/fastmail-inbox-triage-qwen-v4`; manifest, payload hashes, byte counts, and recomputed content digest match. The descriptor requires DAR 0.2.1. Keep accepted bytes unchanged; runnable acceptance needs approved contracts and a compatible local DAR wheel. |
 | `scripts/run_fastmail_support_probe.py` | `EXAMPLES` | Removed from DAR under T014a after the examples-owned command and test passed. |
 | `scripts/run_floorplan_mps_completion_probe.py` | `EXAMPLES` | Task-specific direct script entry point moved with its tests and workflow; DAR duplicate removed under T014c. |
-| `scripts/run_live_model_interface_matrix.py` | `ADAPTERS` | Moved with Qwen3 qualification support to the adapter repository. Manual model/provider compatibility runner; live execution remains separately authorized. |
+| `scripts/run_live_model_interface_matrix.py` | `ADAPTERS` | Moved with Qwen3 qualification support to the adapter repository; DAR script copy removed under T014d. Manual model/provider compatibility runner; live execution remains separately authorized. |
 | `src/dynamic_agent_runner/external_adapter.py`, `decision_models.py`, `multimodal_model_runner.py`, `workflow_host/external_adapter_registry.py`, `workflow_host/model_execution_binding.py`, `workflow_host/local_model_runners.py`, `workflow_host/transformers_peft_model.py`, `workflow_host/model_materials.py`, `workflow_host/model_material_admission.py`, `local_model_preparation.py`, `hugging_face_support.py`, `hugging_face_models.py`, `mlx_local_embedding.py`, `workflow_host/{embedding_execution,mlx_embedding_abi,mlx_roberta_embedding_abi,mlx_roberta_weight_preparation,mlx_v4_weight_preparation}.py`, `workflow_host/{mcp_surfaces,mcp_tools}.py`, `workflow_host/descriptor.py`, `errors.py` | `DAR` | Generic protocols, runner/runtime implementations, verified material and descriptor admission, embedding contracts, public Hub discovery/support, native Apple surface integration and package errors stay in DAR. `mlx_local_embedding.py` and the receiver-owned MLX weight preparers are sealed execution/admission boundaries, not provider wrappers. `mcp_tools.py` supports host-installed semantic callbacks bound to one declared workflow tool and reviewed read-only remote; workflows without a matching registration retain schema-validated pass-through. |
 | `src/dynamic_agent_runner/openai_client.py`, `litellm_client.py`, `workflow_host/host.py`, `runner.py`, `profiles.py`, `cli.py`, `workflow_host/__init__.py`, and `src/dynamic_agent_runner/__init__.py` | `DAR`, except listed mixed symbols and exports | Keep default transports/auth, generic host lifecycle, and public contracts in DAR. Apply only the symbol/API dispositions listed here. |
 | Other files under `src/dynamic_agent_runner/` and `workflow_host/` | `DAR` | `rg --files` and inbound import checks found no other provider/model adapter candidate; generic execution, host, policy, packaging, and authoring modules remain DAR. |
@@ -66,11 +66,9 @@ manifest failure remains documented and out of split scope.
   exports and module were removed under T014d after installed-wheel acceptance
   (versioned move; no reverse-dependency shim). Its eight exports remain public
   from the adapter package.
-- Remaining public exports to move are `PINNED_QWEN3_MLX_MODEL_ID`,
-  `Qwen3MLXBackend`, `Qwen3MLXToolCodec`, `create_qwen3_mlx_local_adapter`, and
-  `create_qwen3_mlx_local_async_adapter`. The four native wrapper factory
-  exports were removed under T014d after destination acceptance. Released-
-  version support remains governed by T009.
+- The four native wrapper factory exports and five Qwen3 exports were removed
+  under T014d after destination acceptance. No adapter-owned symbols remain in
+  DAR's root `__all__`. Released-version support remains governed by T009.
 - Module-path imports of all six decision adapters are versioned moves. The
   generic `DecisionModelAdapter` protocol, `DecisionModelBinding`, and
   DAR host-facing executor remain in DAR.
@@ -198,6 +196,10 @@ manifest failure remains documented and out of split scope.
   `test_qwen3_codec_rejects_ambiguous_native_tool_envelopes`,
   `test_qwen3_codec_uses_one_native_tool_envelope_when_prose_surrounds_it` →
   `tests/test_qwen3_mlx_adapter.py`, unchanged function IDs.
+  `test_model_interface_parity_mlx_qwen3_owned_codec_native_scenarios` was
+  retired under T014d: its pinned-adapter assertions are now covered by the
+  destination Qwen3 codec and executor cases; the stock MLX parity test remains
+  in DAR.
   Keep the remaining generic MLX runner cases in DAR.
 - From `test_executor.py`, move adapter-specific integration cases:
   `test_jevstyle_binding_runs_through_the_workflow_decision_host`,
