@@ -2,8 +2,7 @@
 
 ## Status and approval gate
 
-- State: approved for execution (2026-12-01); IMPL-DAR-001–009 complete;
-  IMPL-DAR-010 in progress.
+- State: approved for execution (2026-12-01); IMPL-DAR-001–010 complete.
 - Mode: guided.
 - Authority: [approved specification](spec.md), [approved plan](plan.md),
   and completed [discovery/design tasks](tasks.md).
@@ -171,8 +170,8 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
   with modality/format checks, byte/sample/duration/pixel/frame bounds,
   receiver-wide staging quota, atomic complete-set promotion, one-time host
   materialization, and cleanup on failed publication.
-- Evidence: focused contract/compatibility suite — 357 passed; full runner
-  suite — 3061 passed, 3 skipped, 7 deselected; Ruff, docs build,
+- Evidence: focused contract/compatibility suite — 369 passed; full runner
+  suite — 3196 passed, 1 skipped, 7 deselected; Ruff, docs build,
   `git diff --check`, and `poetry build` pass. Tests cover image/audio/video
   bounds, multi-output atomicity, cancellation, late results, and cleanup
   failures.
@@ -195,8 +194,8 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
   cancellation/deadline checks, late-result suppression, result validation,
   stable redacted errors, and staged-output cleanup. The adapter call boundary
   separately redacts adapter-raised exceptions, including DAR exception types.
-- Evidence: focused contract/compatibility suite — 357 passed; full runner
-  suite — 3061 passed, 3 skipped, 7 deselected; Ruff and `git diff --check`
+- Evidence: focused contract/compatibility suite — 369 passed; full runner
+  suite — 3196 passed, 1 skipped, 7 deselected; Ruff and `git diff --check`
   pass. Pre-dispatch unsupported capability, deadline, cancellation, in-call
   cancellation, late result, malformed result, cleanup failure, and no-runtime-
   termination guarantees are covered.
@@ -228,8 +227,8 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
   discriminants enforce option membership, units/bounds, calibration-material
   identity, normalized/independent probabilities, interval kinds, spatial
   counts and source-bound evidence.
-- Evidence: focused contract/compatibility suite — 357 passed; full runner
-  suite — 3061 passed, 3 skipped, 7 deselected; Ruff and `git diff --check`
+- Evidence: focused contract/compatibility suite — 369 passed; full runner
+  suite — 3196 passed, 1 skipped, 7 deselected; Ruff and `git diff --check`
   pass. Valid/invalid cases cover every answer kind, numeric states, measures,
   intervals, ordinal/spatial outputs, and evidence bounds.
 
@@ -257,7 +256,8 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
   fixture that imports public exports only and demonstrates text generation,
   multimodal generation, and typed decisions.
 - Evidence: `tests/test_model_adapter_public_fixture.py` passes;
-  `poetry run make -C docs html` succeeds; full suite — 3061 passed, 3 skipped,
+  `poetry run make -C docs html` succeeds with one pre-existing missing
+  `integration-recipes` toctree warning; full suite — 3196 passed, 1 skipped,
   7 deselected; Ruff passes.
 
 - Depends on: IMPL-DAR-001 through IMPL-DAR-008.
@@ -277,15 +277,17 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
 
 - Status: complete (2026-12-01). Final ADP-M2.1 witness is recorded in the
   sibling adapter plan; the public fixture and all final validation pass. Built
-  `dynamic-agent-runner` 0.3.0 at source revision
-  `222198d0c83b60cee9220baa54108af8b7aeed3d` using `poetry build --format
-  wheel`. Artifact:
-  `dist/dynamic_agent_runner-0.3.0-py3-none-any.whl`, SHA-256
-  `8f5ec065bf8459bc8a537969c58c034f9bc32022ea917cd6afea2f6e6c51c7ea`.
-- Evidence: focused suite — 357 passed; `poetry run pytest -q` — 3061 passed,
-  3 skipped, 7 deselected; `poetry run ruff check src tests` and
-  `git diff --check` passed; `poetry run make -C docs html` and
-  `poetry build` succeeded. Public-only fixture passes.
+  `dynamic-agent-runner` 0.1.21 at source revision
+  `abffd295b2842793996bdb84d8271d702dfdd975` using
+  `poetry build --format wheel`. Artifact:
+  `dist/dynamic_agent_runner-0.1.21-py3-none-any.whl`, SHA-256
+  `04ff72983c0e56b5c6591e5315db0d6e75eecd5cf369da89562e1312a5cd61a6`.
+- Evidence: focused contract/compatibility suite — 369 passed;
+  `poetry run pytest -q` — 3196 passed, 1 skipped, 7 deselected;
+  `poetry run ruff check src tests` and `git diff --check` passed;
+  `poetry run make -C docs html` succeeded with the pre-existing missing
+  `integration-recipes` toctree warning; `poetry build --format wheel`
+  succeeded. Public-only fixture passes.
 - Trace: AC-001–009; DAR-M5 exit; cross-repository sequencing agreement.
 - Depends on: IMPL-DAR-001 through IMPL-DAR-009 and the adapter's final
   ADP-M2.1 six-profile mapping recheck against implemented exports/validators,
@@ -325,7 +327,7 @@ now explicitly varies each admission-affecting field.
 ## Approval and execution state
 
 The user approved the DAR and adapter implementation task lists on 2026-12-01.
-IMPL-DAR-001–009 are complete; IMPL-DAR-010 is in progress. Source changes and tests are authorized for the DAR
+IMPL-DAR-001–010 are complete. Source changes and tests are authorized for the DAR
 milestones in this list. Adapter tasks remain gated on DAR-M2/M3/M4 and the
 immutable DAR-M5 package; ADP-M4 runtime qualification and external release
 remain separately gated.
