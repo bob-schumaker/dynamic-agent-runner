@@ -1,13 +1,14 @@
 # Workflow Model Support Matrix Implementation Plan
 
-Status: Implemented through WMS5; one redacted Fastmail live receipt is recorded
+Status: Generic classifier and receipt contract implemented; Fastmail-specific
+probe implementation and acceptance corpus moved to `dynamic-agent-examples`.
 
 ## Spec Trace
 
 - Spec: `spec.md`
 - Discovery: `discovery.md`
 - Related contracts: `../model-interface-parity/spec.md`,
-  `../fastmail-inbox-triage/spec.md`, and
+  `../../dynamic-agent-examples/specs/fastmail-inbox-triage/spec.md`, and
   `../workflow-embedding-index-artifacts/spec.md`
 
 ## Technical Summary
@@ -95,7 +96,7 @@ Status meaning:
 | Requirement | Test/Check | Command |
 | --- | --- | --- |
 | FR-001/FR-002 | profile validation and pure classification tests | `poetry run pytest tests/test_workflow_model_support_matrix.py -q` |
-| FR-003 | fake-only Fastmail and embedding fixture tests | `poetry run pytest tests/test_workflow_model_support_matrix.py tests/test_dar_authoring_mcp_tools.py tests/test_dar_authoring_runner.py tests/test_fastmail_triage_report.py tests/test_mlx_gte_tiny_mle6_execution.py tests/test_embedding_execution.py -q` |
+| FR-003 | fake-only embedding fixture tests in DAR; Fastmail integration fixtures in examples | `poetry run pytest tests/test_workflow_model_support_matrix.py tests/test_mlx_gte_tiny_mle6_execution.py tests/test_embedding_execution.py -q`; examples Fastmail tests are listed in its validation receipt |
 | FR-004/FR-005 | authorization and redacted-receipt tests with fakes | `poetry run pytest tests/test_workflow_model_support_matrix.py -q` |
 | FR-006/FR-007 | binding/non-transferability and regression tests | `poetry run pytest tests/test_workflow_model_support_matrix.py tests/test_model_interface_matrix.py -q` |
 | FR-008--FR-010 | profile fixture and no-external-I/O tests | `poetry run pytest tests/test_workflow_model_support_matrix.py tests/test_floorplan_svg_fixture.py tests/test_model_interface_matrix.py tests/test_agent_sessions.py tests/test_executor.py tests/test_registry.py tests/test_subagents.py tests/test_dar_authoring_authorized_tools.py -q` |

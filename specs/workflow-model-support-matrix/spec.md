@@ -1,6 +1,8 @@
 # Workflow Model Support Matrix Specification
 
-Status: Implemented through WMS5; one redacted Fastmail live receipt is recorded
+Status: Generic classifier and receipt contract implemented. Fastmail-specific
+fixtures, probes, and accepted receipts are owned by
+`dynamic-agent-examples`.
 Version: 0.1.0
 Owner: Repository maintainers
 Date: 2026-09-13
@@ -35,10 +37,10 @@ required capabilities or locked materials.
   `supported`, `not_applicable`, `blocked`, or `deferred`, with stable reason
   codes and no implicit fallback to a different adapter or material set.
 - [MUST] FR-003: Provide fake-only automated Fastmail and embedding fixture
-  rows. Fastmail fixtures use synthetic de-identified messages and a controlled
-  read-only `search_email` handler; embedding fixtures use sealed synthetic
-  documents and an injected provider. Neither may access Fastmail, OAuth,
-  network, model downloads, or a real mailbox.
+  rows. Fastmail integration fixtures are owned by the examples repository;
+  the generic DAR classifier tests cover embedding and other profile facts.
+  All automated fixtures use controlled local collaborators and never access
+  Fastmail, OAuth, network, model downloads, or a real mailbox.
 - [MUST] FR-004: Provide an opt-in, redacted, read-only Fastmail live-probe
   route only for a cell classified `supported` and only after separate human
   authorization. It must not run from ordinary pytest or CI.
@@ -141,9 +143,10 @@ reason codes; every other cell has one or more codes allowed by its status.
 - AC-002: Given an embedding profile whose locked descriptor requires an ABI
   unavailable on the host, when it is evaluated, then the matrix emits
   `blocked` with a stable material/ABI reason and does not load a model.
-- AC-003: Given an eligible synthetic Fastmail profile, when its automated row
-  runs, then it produces the contract-valid triage result using only controlled
-  data and exactly the permitted read-only dispatches.
+- AC-003: Given an eligible synthetic consumer profile, when its owning
+  repository runs its automated row, then it produces the contract-valid
+  result using controlled data and only the declared dispatches. Fastmail's
+  row is maintained in the examples-owned acceptance suite.
 - AC-004: Given a `supported` live Fastmail candidate and explicit operator
   authorization, when the probe completes, then it emits a redacted receipt;
   without authorization it does not start.

@@ -3543,7 +3543,7 @@ def test_llama_cpp_local_configuration_fingerprint_is_deterministic(
     )
 
     common = {
-        "model_aliases": ("fastmail-triage-qwen",),
+        "model_aliases": ("local-model",),
         "model_path": tmp_path / "model.gguf",
         "huggingface_file": HuggingFaceModelFileReference(
             repo_id="Qwen/Qwen2.5-3B-Instruct-GGUF",

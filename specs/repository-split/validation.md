@@ -480,6 +480,20 @@ examples-owned probe, support-command, report, and support-matrix suites passed
 rows now distinguish completed T014a removals from remaining T014b report and
 support-matrix work.
 
+### 2026-11-30 T014b Fastmail report and support-matrix cleanup
+
+DAR's Fastmail report parser and report tests, workflow support-matrix Fastmail
+fixture cases, deidentified Fastmail fixtures, and duplicate
+`specs/fastmail-inbox-triage/` corpus were removed. The examples corpus now
+records v5/v6 acceptance and specifies the generic GGUF model pattern. Its
+support-probe command was updated to recognize that generic pattern and passed
+the complete Fastmail examples test set (28). DAR's remaining generic support
+matrix and semantic-MCP tests passed (26), Ruff passed, `make -C docs html`
+succeeded, and changed-file pre-commit plus `git diff --check` passed. A source
+search found no Fastmail-specific references under DAR `src/`, `tests/`, or
+`scripts/`; cross-repository links and historical WMS evidence point to the
+examples-owned acceptance corpus.
+
 ## T008c Qwen3 MLX codec and qualification runner (2026-11-27)
 
 The Qwen3 tool codec/backend and manual model-interface matrix runner are now

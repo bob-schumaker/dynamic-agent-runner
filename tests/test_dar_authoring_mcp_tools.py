@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from pathlib import Path
 from datetime import UTC, datetime
@@ -75,33 +74,6 @@ class CurrentClient:
 
     def reconnect(self) -> None:
         self.current_generation += 1
-
-
-def test_fastmail_live_shape_fixture_is_bounded_and_deidentified() -> None:
-    fixture = json.loads(
-        (
-            Path(__file__).parent
-            / "fixtures"
-            / "fastmail-triage"
-            / "live-shape-projection.json"
-        ).read_text(encoding="utf-8")
-    )
-
-    assert list(fixture) == ["items"]
-    assert len(fixture["items"]) == 5
-    assert [set(item) for item in fixture["items"]] == [
-        {"message_reference", "subject", "received_at", "preview"}
-    ] * 5
-    assert all(
-        item["message_reference"].startswith("live-shape-message-")
-        and all(
-            character in "Aa" for character in item["subject"] if character.isalpha()
-        )
-        and all(
-            character in "Aa" for character in item["preview"] if character.isalpha()
-        )
-        for item in fixture["items"]
-    )
 
 
 def _policy() -> WorkflowPolicy:

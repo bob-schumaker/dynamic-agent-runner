@@ -622,8 +622,14 @@ is complete, with final packaging afterward.
     and command suites pass; source copies, dedicated tests, and script are
     removed. Other Fastmail report/support-matrix copies remain for the next
     T014 slices.
-  - [ ] T014b Remove the remaining Fastmail report/support-matrix behavior,
-    specs, fixtures, and inbound documentation references.
+  - [x] T014b Remove the remaining Fastmail report/support-matrix behavior,
+    specs, fixtures, and inbound documentation references. The report parser,
+    probe modules/commands, synthetic matrix cases, duplicate fixtures, and
+    DAR-owned Fastmail spec corpus are removed. Examples now own the current
+    v5/v6 acceptance receipts, generic GGUF model pattern, and probe command.
+    The generic DAR support classifier remains. Focused examples Fastmail tests
+    pass (28); DAR matrix/MCP tests pass (26); docs build, Ruff, pre-commit, and
+    diff checks pass.
   - [ ] T014c Remove transferred floorplan probe, script, fixtures, tests, and
     implementation-specific documentation from DAR.
   - [ ] T014d Remove the remaining transferred adapter implementations and

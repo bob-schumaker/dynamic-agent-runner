@@ -784,12 +784,13 @@ Receipts bind the profile digest, adapter identity, package/material lock, and
 required descriptor or converter digests. A receipt for one cell cannot prove
 support for another adapter, package revision, material closure, or host.
 
-Synthetic Fastmail, embedding, structured-output, stateful-context, and
+Synthetic embedding, structured-output, stateful-context, and
 tool-pack rows use controlled local collaborators. The floorplan MPS completion
 route is separately operator-gated and records only redacted bounded evidence.
-The current record contains one authorized floorplan receipt; no Fastmail live
-receipt is recorded. A future Fastmail probe requires a new explicit
-authorization and emits its own redacted receipt.
+The current record contains one authorized floorplan receipt. Fastmail's
+accepted read-only receipts are maintained in the
+[examples-owned triage corpus](../dynamic-agent-examples/specs/fastmail-inbox-triage/validation.md).
+Every future Fastmail probe requires new explicit authorization.
 
 ## CLI Usage
 
