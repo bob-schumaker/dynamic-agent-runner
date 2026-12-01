@@ -119,7 +119,7 @@ is complete, with final packaging afterward.
     Completed TDD-first in DAR: 10 focused tests pass; the same checker/test
     pair and CI invocation are present in both sibling scaffolds.
 
-- [ ] T005 [implementation] Create both repositories with identical Poetry
+- [x] T005 [implementation] Create both repositories with identical Poetry
   package scaffolding and explicit build-tool provisioning.
   - [x] T005a — adapter scaffold passes its clean lifecycle; package version
     0.1.0 targets DAR `>=0.1.28,<0.2.0`, the lowest released DAR wheel in
@@ -129,14 +129,15 @@ is complete, with final packaging afterward.
     passed 189 tests; examples passed 43 with one operator-gated skip. This is
     the dependency source for feature-development checks until feature work is
     complete.
-  - [ ] T005b-git — use the canonical GitHub repositories as upstream package
-    sources, pin each sibling dependency to an accepted immutable commit, and
-    generate/verify portable lockfiles with clean installs. User selected this
-    source model on 2026-11-30. The accepted runner, adapter, and examples
-    commits are not reachable from their current GitHub refs; those refs still
-    contain pre-split versions. Publishing the accepted refs is required before
-    lock/install validation can pass and remains an explicit authorization
-    gate.
+  - [x] T005b-git — use the canonical GitHub repositories as upstream package
+    sources, pin each sibling dependency to immutable commits, generate portable
+    lockfiles, and install from them in clean environments. Runner source is
+    pinned to `5d262b6`, adapter source to `13b3973`, and examples source to
+    `62d1415`; all three are reachable from the published
+    `codex/repository-split-upstream-2026-11-30` branches. `poetry lock` and
+    `poetry check --lock` pass for both siblings. Fresh temporary Poetry
+    environments install adapter main dependencies and examples with the
+    `adapters` extra. The examples lock resolves both direct GitHub dependencies.
   - [x] T005c — added identical package-build helpers and package-specific build setup
     to both staging checkouts. The
     helpers use the root build's version convention, pin `build==1.6.1`, and
@@ -157,21 +158,17 @@ is complete, with final packaging afterward.
     `docs/source/`, CI, and version/release metadata.
   - Depends on: T004.
   - Validation in each repository: build packages; run sibling tests against
-    locally installed wheels; run Ruff and Sphinx. Defer Poetry index resolution
-    and portable-lock verification to T005b-index after final packaging.
+    locally installed wheels; run Ruff and Sphinx. Complete GitHub VCS lock and
+    clean-install checks under T005b-git after final packaging.
   - Evidence: development validation builds and sibling-wheel test suites pass
     without undeclared PATH tools; Python compatibility and dependency ranges
     are documented.
-    Current status: T005a passed all five lifecycle commands. Local wheels now
-    pass the full sibling suites for development. For T005b-index, an outside-
-    sandbox Poetry 2.5.2 install reached both configured Artifactory sources,
-    but both returned authorization errors for the unpublished adapter package.
-    No lockfile was generated. The examples environment has no pytest, Sphinx,
-    or lockfile; Ruff, `poetry build`, and `poetry check` pass. Its scaffold
-    checker reports only the missing lockfile. No sibling path dependency or
-    package publication was used. T005 remains open for the post-feature
-    declared-index/lockfile gate; the index gate does
-    not block local feature work.
+    Current status: T005a passed all five lifecycle commands. Local wheels pass
+    the full sibling suites for development. T005b-git passes with immutable
+    GitHub source pins, committed lockfiles, and clean isolated dependency
+    installs. Both new wheels build with the expected direct GitHub metadata.
+    The index-based attempt is retained as historical evidence; package-index
+    publication is not required for this GitHub source workflow.
 
 ### M2 — Extract reusable adapters
 

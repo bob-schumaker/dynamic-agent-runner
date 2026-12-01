@@ -1240,7 +1240,8 @@ dependencies, which supersede the index-based resolution approach.
 ### 2026-11-30 T005b GitHub upstream decision
 
 The user selected the GitHub repositories as the sibling package sources.
-Current remote refs still contain pre-split package versions: runner `0.1.21`,
+At decision time, existing remote refs still contained pre-split versions:
+runner `0.1.21`,
 adapter `0.1.0` targeting runner `>=0.1.29,<0.2.0`, and examples `0.1.0`
 targeting runner `>=0.1.21,<0.2.0`. Accepted local source commits are runner
 `d4c3209f728a1011be2e4433d6e3b903f1e93679`, adapter
@@ -1257,3 +1258,18 @@ the source change. Both new wheels build, and their metadata contains the
 intended direct GitHub references. `poetry lock` in both repositories reaches
 the VCS resolver but fails because the pinned commits are not yet present on
 GitHub. No lockfiles changed and no clean install was attempted.
+
+### 2026-11-30 T005b-git completion
+
+Published the reviewed runner, adapter, and examples revisions to new
+`codex/repository-split-upstream-2026-11-30` branches, preserving the existing
+branches. Adapter pins DAR commit `5d262b61d9825965a79c0eaabf0d08cac00b35b4`;
+examples pins the same DAR commit and adapter commit
+`13b39739829f21c8169ba7033c82b3747c0f7398`. `poetry lock` and
+`poetry check --lock` pass in both siblings. The adapter lock records the
+resolved DAR Git commit; the examples lock records both Git commits. Clean
+dependency installs succeeded in fresh temporary Poetry environments:
+adapter main dependencies, and examples main dependencies with the optional
+`adapters` extra. Both wheels also build with the intended GitHub direct-source
+metadata. Lockfiles are committed in adapters `d79dad4` and examples `3a44c41`.
+No package-index publication was performed or required.
