@@ -2,8 +2,8 @@
 
 ## Status and traceability
 
-- Status: DAR-M1 through DAR-M4 complete; DAR-M5 packaging in progress
-  (IMPL-DAR-010, 2026-12-01)
+- Status: DAR-M1 through DAR-M5 complete (2026-12-01); immutable package
+  handoff recorded under IMPL-DAR-010
 - Spec: [`spec.md`](spec.md)
 - Discovery: [`discovery.md`](discovery.md)
 - Coordinated consumer plan:
@@ -484,6 +484,15 @@ fixtures.
    on an unversioned local tree or private module. Do not create/push a tag or
    publish to an external registry
    as part of this milestone; that requires a separate explicit release gate.
+
+**Handoff evidence (2026-12-01):** source revision
+`222198d0c83b60cee9220baa54108af8b7aeed3d`; package
+`dynamic-agent-runner` 0.3.0; wheel
+`dist/dynamic_agent_runner-0.3.0-py3-none-any.whl`; SHA-256
+`8f5ec065bf8459bc8a537969c58c034f9bc32022ea917cd6afea2f6e6c51c7ea`.
+Built with `poetry build --format wheel`. The sibling adapter plan records the
+final six-profile mapping witness; its public API fixture passes. Adapter
+installation is the next ADP-M3.1 step and is not a DAR-M5 completion gate.
 
 **Exit:** the contract is exported, documented, packaged, the sibling adapter
 can consume it using only the public API, and ADP-M2's reviewed six-profile

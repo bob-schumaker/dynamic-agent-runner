@@ -275,6 +275,17 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
 
 ### IMPL-DAR-010: Final compatibility, validation, and consumable artifact
 
+- Status: complete (2026-12-01). Final ADP-M2.1 witness is recorded in the
+  sibling adapter plan; the public fixture and all final validation pass. Built
+  `dynamic-agent-runner` 0.3.0 at source revision
+  `222198d0c83b60cee9220baa54108af8b7aeed3d` using `poetry build --format
+  wheel`. Artifact:
+  `dist/dynamic_agent_runner-0.3.0-py3-none-any.whl`, SHA-256
+  `8f5ec065bf8459bc8a537969c58c034f9bc32022ea917cd6afea2f6e6c51c7ea`.
+- Evidence: focused suite — 357 passed; `poetry run pytest -q` — 3061 passed,
+  3 skipped, 7 deselected; `poetry run ruff check src tests` and
+  `git diff --check` passed; `poetry run make -C docs html` and
+  `poetry build` succeeded. Public-only fixture passes.
 - Trace: AC-001–009; DAR-M5 exit; cross-repository sequencing agreement.
 - Depends on: IMPL-DAR-001 through IMPL-DAR-009 and the adapter's final
   ADP-M2.1 six-profile mapping recheck against implemented exports/validators,
