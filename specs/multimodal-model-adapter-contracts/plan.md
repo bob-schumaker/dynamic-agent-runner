@@ -9,6 +9,8 @@
 - Coordinated consumer plan:
   [`lfm3-family-adapter plan`](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/plan.md)
 - Approved discovery/design tasks: [`tasks.md`](tasks.md), 2026-12-01.
+- Proposed implementation tasks: [`implementation-tasks.md`](implementation-tasks.md);
+  awaiting user approval.
 - Planning approval recorded: 2026-12-01
 
 ## Outcome
@@ -476,9 +478,11 @@ fixtures.
    typed decision request/result using only exported public types.
 2. Run focused and full DAR validation and build a distributable package.
 3. Record the exact immutable source revision, package version, wheel digest,
-   and successful contract fixture for the adapter plan. The adapter may pin
-   that exact source revision; do not rely on an unversioned local tree or
-   private module. Do not create/push a tag or publish to an external registry
+   and successful public-contract fixture for the adapter plan. The fixture
+   demonstrates the public import/consumption surface; the adapter repository
+   pins and verifies the exact artifact in its later ADP-M3.1 gate. Do not rely
+   on an unversioned local tree or private module. Do not create/push a tag or
+   publish to an external registry
    as part of this milestone; that requires a separate explicit release gate.
 
 **Exit:** the contract is exported, documented, packaged, the sibling adapter
@@ -613,8 +617,10 @@ runtime compatibility or qualification. D1.2 is complete. The adapter
 maintainer completed the provisional six-profile mapping, and the DAR owner
 accepted it at D1.3; no generic semantic or authority gap requires reopening
 the design. Cross-repository documentary reconciliation confirmed both
-repositories' lifecycle wording and cross-links. D1.4 remains open for
-repository-owned implementation task lists. All six profiles remain
+repositories' lifecycle wording and cross-links. Both maintainers prepared
+repository-owned [DAR implementation tasks](implementation-tasks.md) and
+[adapter implementation tasks](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/implementation-tasks.md)
+for user review; neither is approved or executed. All six profiles remain
 unresolved/unavailable pending host/runtime and media evidence. No feature
 requirements, modality scope, or acceptance criteria changed. Source
 implementation remains gated on separate task lists and user approval.

@@ -7,7 +7,7 @@
 - Source: [approved specification](spec.md) and [coordinated plan](plan.md).
 - The user confirmed the clarified AC-008 and approved both coordinated plans
   on 2026-12-01. The user approved this discovery/design task list for
-  execution. D1.1–D1.3 are complete; D1.4 remains open.
+  execution. D1.1–D1.4 are complete; implementation task lists await user approval.
 - Scope: DAR-M1 API and material-lifecycle design, informed by the sibling
   adapter's read-only ADP-M1 evidence, then review of provisional ADP-M2
   mapping. No implementation, runtime execution, tests, installation,
@@ -96,7 +96,7 @@ execution, or qualification.
 
 ## Slice exit and later gates
 
-- [ ] D1.4 [documentation checkpoint] Close discovery/design records.
+- [x] D1.4 [documentation checkpoint] Close discovery/design records.
   - Spec: AC-008/009; plan approval and completion gates.
   - Plan: DAR-M1 exit and coordinated milestone table.
   - Depends on: D1.1–D1.3 and completion of sibling ADP T1.1–T1.7 and T2.1–T2.3.
@@ -104,7 +104,9 @@ execution, or qualification.
     records the coordinated review with links to the sibling adapter's
     feasibility/mapping evidence. The adapter maintainer reconciles adapter-
     owned artifacts in that repository. Each maintainer prepares their own
-    implementation task list for user review; neither list is executed.
+    implementation task list for user review; neither list is executed. The
+    proposals are [DAR implementation tasks](implementation-tasks.md) and
+    [adapter implementation tasks](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/implementation-tasks.md).
   - Validation: trace DAR FR-001–010 and AC-001–009, plus adapter FR-001–011
     and AC-001–009, across the coordinated artifacts. Verify cross-links and
     `git diff --check`. Do not run code tests.
@@ -112,7 +114,7 @@ execution, or qualification.
 ## DAR-M1 mapping and reconciliation — 2026-12-01
 
 The adapter maintainer completed the six-row provisional mapping and recorded
-T2.3 in the [adapter plan](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/plan.md#provisional-adp-m2-six-profile-mapping-2026-12-01).
+T2.3 in the [adapter plan](../../../dynamic-agent-adapters/specs/lfm3-family-adapter/plan.md).
 The DAR owner reviewed all six rows against D1.2: known answer semantics are
 represented or explicitly unavailable where evidence identity/precision is
 missing; unsupported combinations are excluded; host/runtime lifecycle
