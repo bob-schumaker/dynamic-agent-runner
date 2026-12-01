@@ -682,6 +682,14 @@ is complete, with final packaging afterward.
     records the intended support range, docs/tests use canonical package paths,
     and no DAR-owned implementation is duplicated. Use local wheels through
     feature completion; finalize lock/index checks after packaging.
+  - Progress: the first T015 slice corrected the migrated DMS-17 smoke test to
+    import the Jevstyle profile from the adapter package. The full 237-test
+    adapter suite passes after replacing the stale installed DAR wheel with a
+    wheel built from current runner source. This local wheel identifies as
+    0.1.21, below the declared adapter floor; the temporary 0.1.29 minimum
+    matrix remains the earlier T009 evidence and will be repeated in final
+    compatibility validation. The adapter CI still installs DAR from its
+    moving `develop` branch and remains to be reconciled before T015 closes.
 
 - [ ] T016 [implementation] Rewrite `dynamic-agent-examples` for canonical
   ownership after base-split acceptance.

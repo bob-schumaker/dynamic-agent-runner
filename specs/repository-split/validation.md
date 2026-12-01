@@ -1100,3 +1100,19 @@ binding checks passed (72 tests), followed by 90 focused MCP/runner/generic
 GGUF tests after constructor removal. The refreshed group-installed DAR wheel
 passed 38 focused profile/CLI/generic-GGUF tests after T3.3 and 89 MCP/runner
 tests after M2.4b. Ruff, pre-commit, and `git diff --check` passed.
+
+### 2026-11-30 T015 adapter canonical-import slice
+
+The migrated DMS-17 smoke test now imports `JEVSTYLE_V3_GGUF_PROFILE` from
+`dynamic_agent_adapters.decision_adapters.jevstyle_decision_adapter`, not the
+removed DAR module. The focused smoke suite passed (7), the full adapter suite
+passed (237) after installing a wheel built from current DAR source, and
+adapter Ruff, package build, generated docs, warning-clean Sphinx, and
+`git diff --check` passed. The local DAR wheel reports 0.1.21, below the
+adapter's declared `>=0.1.29` floor; this check proves no dependency on the
+removed source module but does not establish minimum-version compatibility.
+An attempt to rebuild current source as a temporary 0.1.29 wheel was blocked by
+the unavailable Poetry backend/private index in this environment. The earlier
+T009 temporary 0.1.29 matrix remains the available minimum-version evidence.
+T015 remains open: CI still clones the moving DAR `develop` branch, and the
+remaining import surface/support metadata need final clean-wheel reconciliation.
