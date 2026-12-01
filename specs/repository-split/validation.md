@@ -1237,3 +1237,15 @@ because dependency solving could not produce a lock. This remains the sole
 open repository-split task; closing it requires the packages to be available
 on the configured indexes, with publication handled as a separate authorized
 release action.
+
+### 2026-11-30 T005b GitHub upstream decision
+
+The user selected the GitHub repositories as the sibling package sources.
+Current remote refs still contain pre-split package versions: runner `0.1.21`,
+adapter `0.1.0` targeting runner `>=0.1.29,<0.2.0`, and examples `0.1.0`
+targeting runner `>=0.1.21,<0.2.0`. Accepted local source commits are runner
+`d4c3209f728a1011be2e4433d6e3b903f1e93679`, adapter
+`456aa543b76ac03b48b7a38504bc1c4d5638b878`, and examples
+`38cfb7acaaeda73494a30d3f9218c555c484e2ff`; none is reachable from the current
+GitHub refs. T005b is therefore redefined as pinned GitHub dependency,
+portable-lock, and clean-install validation. No remote refs were changed.

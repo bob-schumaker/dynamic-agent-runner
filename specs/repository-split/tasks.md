@@ -129,15 +129,14 @@ is complete, with final packaging afterward.
     passed 189 tests; examples passed 43 with one operator-gated skip. This is
     the dependency source for feature-development checks until feature work is
     complete.
-  - [ ] T005b-index — deferred until final packaging: resolve sibling package
-    versions from configured indexes, generate/verify the portable lockfile,
-    and run a clean declared-index install. This does not block feature work;
-    final package artifacts must be available before this check can pass. The
-    post-T019 retry on 2026-11-30 still cannot resolve DAR `>=0.3.0,<0.4.0`;
-    the examples resolver also received Artifactory authorization errors for
-    the adapter package on both configured indexes. Neither lockfile changed,
-    and no clean install was attempted because dependency resolution failed.
-    Package publication remains a separate authorization gate.
+  - [ ] T005b-git — use the canonical GitHub repositories as upstream package
+    sources, pin each sibling dependency to an accepted immutable commit, and
+    generate/verify portable lockfiles with clean installs. User selected this
+    source model on 2026-11-30. The accepted runner, adapter, and examples
+    commits are not reachable from their current GitHub refs; those refs still
+    contain pre-split versions. Publishing the accepted refs is required before
+    lock/install validation can pass and remains an explicit authorization
+    gate.
   - [x] T005c — added identical package-build helpers and package-specific build setup
     to both staging checkouts. The
     helpers use the root build's version convention, pin `build==1.6.1`, and
