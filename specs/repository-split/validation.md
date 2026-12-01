@@ -518,6 +518,15 @@ sample imports from `dynamic_agent_adapters`. The focused DAR external-adapter
 protocol, registry, CLI, and local-model suites passed (177); Ruff, pre-commit,
 docs build, and `git diff --check` passed. No endpoint was contacted.
 
+### 2026-11-30 T014d native wrapper factories
+
+Copied the focused native-wrapper migration suite to ADAPTERS and changed its
+factory imports to the adapter package. All 18 destination tests passed. DAR
+then removed the Apple, llama.cpp, and sync/async MLX wrapper factory symbols,
+their four root exports, and the duplicate focused test file. The retained DAR
+Apple, local-model, MLX, and external-adapter suites passed (380). No live model
+or provider call ran.
+
 ## T008c Qwen3 MLX codec and qualification runner (2026-11-27)
 
 The Qwen3 tool codec/backend and manual model-interface matrix runner are now

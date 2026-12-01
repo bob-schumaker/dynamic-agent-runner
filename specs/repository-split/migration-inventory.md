@@ -39,9 +39,9 @@ manifest failure remains documented and out of split scope.
 | Source path or symbol | Owner | Rationale and destination/disposition |
 | --- | --- | --- |
 | `src/dynamic_agent_runner/openai_compatible_external.py` | `ADAPTERS` | Reusable sync/async provider adapter and factories on `DARExternalAdapterProtocol`; moved with its tests to the adapter package and removed from DAR under T014d after installed-wheel acceptance. |
-| `src/dynamic_agent_runner/apple_foundation_models.py:create_apple_foundation_external_adapter` | `ADAPTERS` symbol; rest `DAR` | T008b1 extracted the wrapper to `dynamic_agent_adapters.native_external`; it uses public Apple adapter/config/preflight types. Native Apple model loading, host policy, preflight implementation, and local adapter stay in DAR until T014's source-removal gate. Function-level provenance is checked with `git log -L` because the source is mixed. |
-| `src/dynamic_agent_runner/local_models.py:create_llama_cpp_external_adapter` | `ADAPTERS` symbol; rest `DAR` | T008b1 extracted the wrapper to `dynamic_agent_adapters.native_external`; it uses public llama.cpp adapter/config/fingerprint types. Keep native loading, endpoint helpers, model-material resolution, local availability, and embedding types in DAR until T014's source-removal gate. Function-level provenance is checked with `git log -L` because the source is mixed. |
-| `src/dynamic_agent_runner/mlx_models.py:create_mlx_external_adapter`, `create_mlx_async_external_adapter`, `_create_mlx_external_descriptor`, `_mlx_health` | `ADAPTERS` symbols; rest `DAR` | The external wrapper factories now live in `dynamic_agent_adapters.native_external` and use public DAR metadata/health helpers. Keep MLX model loading and generic runtime in DAR. Since the source is mixed, preserve provenance with `git log -L`/`git blame`; do not copy the whole DAR file's history into the adapter repository. |
+| `src/dynamic_agent_runner/apple_foundation_models.py:create_apple_foundation_external_adapter` | `ADAPTERS` symbol; rest `DAR` | T008b1 extracted the wrapper to `dynamic_agent_adapters.native_external`; its DAR source symbol and focused migration tests were removed under T014d after destination acceptance. Native Apple model loading, host policy, preflight implementation, and local adapter stay in DAR. |
+| `src/dynamic_agent_runner/local_models.py:create_llama_cpp_external_adapter` | `ADAPTERS` symbol; rest `DAR` | T008b1 extracted the wrapper to `dynamic_agent_adapters.native_external`; its DAR source symbol and focused migration tests were removed under T014d after destination acceptance. Native loading, endpoint helpers, model-material resolution, local availability, and embedding types stay in DAR. |
+| `src/dynamic_agent_runner/mlx_models.py:create_mlx_external_adapter`, `create_mlx_async_external_adapter`, `_create_mlx_external_descriptor`, `_mlx_health` | `ADAPTERS` symbols; rest `DAR` | The external wrapper factories live in `dynamic_agent_adapters.native_external`; their DAR source symbols and focused migration tests were removed under T014d after destination acceptance. MLX model loading, generic runtime, and public metadata/health helpers remain DAR. |
 | `src/dynamic_agent_runner/qwen3_mlx_tools.py` and its five root exports | `ADAPTERS` | Moved to `dynamic_agent_adapters.qwen3_mlx_tools` and package root, with optional `mlx` extra and fake-only installed-wheel coverage through DAR 0.1.28. Filtered module/spec history is preserved on sibling ref `history/qwen3`; mixed Qwen tests extracted from `test_mlx_models.py` and `test_executor.py` have path-history exceptions documented in `specs/mlx-local-model-tool-use/history.md`. No live MLX qualification ran. |
 | `workflow_host/{jevstyle,julia1,kev,laya_mlx,litellm,von}_decision_adapter.py` | `ADAPTERS` | Reusable model/provider translations implementing public `DecisionModelAdapter`; keep generic decision protocol, host routing, admission, and conformance in DAR. `jevstyle_decision_adapter.py` additionally uses the public `ModelExecutionBinding`; verify its import through the installed DAR wheel before extraction. |
 | `workflow_host/fastmail_triage_report.py` | `EXAMPLES` | Task-specific report parser moved to `src/dynamic_agent_examples/fastmail/report.py` and the DAR source copy was removed under T014b. The host semantic binding constructor, direct model module, live probe module, and support command were removed after v6 generic host-runtime acceptance; their examples implementations remain canonical. Filtered history is preserved on `history/fastmail-runtime`. |
@@ -66,13 +66,11 @@ manifest failure remains documented and out of split scope.
   exports and module were removed under T014d after installed-wheel acceptance
   (versioned move; no reverse-dependency shim). Its eight exports remain public
   from the adapter package.
-- Remaining public exports to move are `create_apple_foundation_external_adapter`,
-  `create_llama_cpp_external_adapter`, `create_mlx_external_adapter`,
-  `create_mlx_async_external_adapter`, `PINNED_QWEN3_MLX_MODEL_ID`,
+- Remaining public exports to move are `PINNED_QWEN3_MLX_MODEL_ID`,
   `Qwen3MLXBackend`, `Qwen3MLXToolCodec`, `create_qwen3_mlx_local_adapter`, and
-  `create_qwen3_mlx_local_async_adapter`. T008's mixed-wrapper exports use the
-  public APIs documented in the adapter package; released-version support
-  remains governed by T009.
+  `create_qwen3_mlx_local_async_adapter`. The four native wrapper factory
+  exports were removed under T014d after destination acceptance. Released-
+  version support remains governed by T009.
 - Module-path imports of all six decision adapters are versioned moves. The
   generic `DecisionModelAdapter` protocol, `DecisionModelBinding`, and
   DAR host-facing executor remain in DAR.

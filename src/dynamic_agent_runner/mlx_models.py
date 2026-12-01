@@ -27,12 +27,8 @@ from dynamic_agent_runner.local_models import (
 from dynamic_agent_runner.errors import ModelExecutionError
 from dynamic_agent_runner.errors import LocalModelResolutionError
 from dynamic_agent_runner.external_adapter import (
-    AsyncNativeExternalAdapter,
     ExternalAdapterValidationError,
     ExternalModelAdapterHealth,
-    NativeExternalAdapter,
-    build_external_adapter_descriptor,
-    validate_external_adapter_timeout,
 )
 from dynamic_agent_runner.openai_client import (
     ModelResponse,
@@ -496,80 +492,6 @@ def _sync_mlx_adapter(
     if isinstance(native_adapter, MLXLocalModelAdapter):
         return native_adapter
     raise ExternalAdapterValidationError("MLX adapter configuration is unavailable")
-
-
-def _create_mlx_external_descriptor(
-    native_adapter: MLXLocalModelAdapter | AsyncMLXLocalModelAdapter,
-    *,
-    adapter_id: str,
-    execution_modes: frozenset[str],
-) -> tuple[object, object]:
-    sync_native = _sync_mlx_adapter(native_adapter)
-    metadata = describe_mlx_external_adapter(native_adapter)
-    descriptor = build_external_adapter_descriptor(
-        adapter_id=adapter_id,
-        provider_id="mlx",
-        model_alias=metadata.model_alias,
-        canonical_model_id=metadata.canonical_model_id,
-        execution_modes=execution_modes,  # type: ignore[arg-type]
-        capabilities=metadata.capabilities,
-        response_formats=metadata.response_formats,
-    )
-    return sync_native, descriptor
-
-
-def _mlx_health(native_adapter: object) -> ExternalModelAdapterHealth:
-    if not isinstance(
-        native_adapter, (MLXLocalModelAdapter, AsyncMLXLocalModelAdapter)
-    ):
-        return ExternalModelAdapterHealth("unavailable", "native_unavailable")
-    return probe_mlx_external_adapter(native_adapter)
-
-
-def create_mlx_external_adapter(
-    native_adapter: MLXLocalModelAdapter,
-    *,
-    adapter_id: str,
-    health_timeout_seconds: float = 30.0,
-) -> NativeExternalAdapter:
-    """Project one caller-owned synchronous MLX adapter onto v1."""
-
-    _, descriptor = _create_mlx_external_descriptor(
-        native_adapter,
-        adapter_id=adapter_id,
-        execution_modes=frozenset({"sync"}),
-    )
-    return NativeExternalAdapter(
-        native_adapter,
-        descriptor,
-        health_probe=lambda: _mlx_health(native_adapter),
-        health_timeout_seconds=validate_external_adapter_timeout(
-            health_timeout_seconds
-        ),
-    )
-
-
-def create_mlx_async_external_adapter(
-    native_adapter: AsyncMLXLocalModelAdapter,
-    *,
-    adapter_id: str,
-    health_timeout_seconds: float = 30.0,
-) -> AsyncNativeExternalAdapter:
-    """Project one caller-owned asynchronous MLX adapter onto v1."""
-
-    _, descriptor = _create_mlx_external_descriptor(
-        native_adapter,
-        adapter_id=adapter_id,
-        execution_modes=frozenset({"async"}),
-    )
-    return AsyncNativeExternalAdapter(
-        native_adapter,
-        descriptor,
-        health_probe=lambda: _mlx_health(native_adapter),
-        health_timeout_seconds=validate_external_adapter_timeout(
-            health_timeout_seconds
-        ),
-    )
 
 
 def _ensure_supported_platform(platform_system: str) -> None:

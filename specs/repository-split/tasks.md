@@ -645,6 +645,9 @@ is complete, with final packaging afterward.
     eight DAR root exports were removed after 15 destination distribution and
     fake-transport tests passed; 177 affected DAR external-adapter and
     local-model tests pass, and README examples now import the sibling package.
+    Second slice: native Apple, llama.cpp, and MLX external-wrapper factories
+    and their focused DAR test file were removed after 18 destination tests
+    passed; 380 affected DAR tests pass.
   - Evidence: DAR runs without siblings, has no duplicate moved implementation,
     no moved floorplan/Fastmail task behavior remains in DAR, and every affected
     public entry point follows the approved retain/bridge/versioned-move/retire

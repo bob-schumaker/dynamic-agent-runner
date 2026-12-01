@@ -179,10 +179,8 @@ native adapter with its resolved model/material configuration, then wrap that
 immutable binding:
 
 ```python
-from dynamic_agent_runner import (
-    create_llama_cpp_external_adapter,
-    create_llama_cpp_local_adapter,
-)
+from dynamic_agent_runner import create_llama_cpp_local_adapter
+from dynamic_agent_adapters import create_llama_cpp_external_adapter
 
 native = create_llama_cpp_local_adapter(resolved_llama_config)
 model_adapter = create_llama_cpp_external_adapter(
@@ -191,10 +189,10 @@ model_adapter = create_llama_cpp_external_adapter(
 )
 ```
 
-The Apple factory is async-only; llama.cpp is sync and is worker-offloaded by
-the existing façade; MLX offers matching sync and async factories. Factories
-derive the model identity and capabilities from the native binding, and reject
-unsupported structured output or tools before dispatch. Native loading,
+The adapter package exposes an async-only Apple factory, a sync llama.cpp
+factory, and matching sync/async MLX factories. They derive model identity and
+capabilities from the native binding, and reject unsupported structured output
+or tools before dispatch. Native loading,
 downloads, lifecycle, registry install/remove, streaming, embeddings, and
 callback-based Apple tools remain outside this migration and stay on their
 existing provider paths.
