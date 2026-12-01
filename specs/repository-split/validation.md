@@ -1273,3 +1273,25 @@ adapter main dependencies, and examples main dependencies with the optional
 `adapters` extra. Both wheels also build with the intended GitHub direct-source
 metadata. Lockfiles are committed in adapters `d79dad4` and examples `3a44c41`.
 No package-index publication was performed or required.
+
+### 2026-11-30 post-T018 split review follow-up
+
+A read-only review found that adapter and examples CI still built sibling
+packages from the old `develop`/`main` refs, three adapter evaluation projects
+still resolved `dynamic-agent-runner` to the adapter repository root, and
+user-facing install guidance still described version ranges and index
+resolution. Runner docs also lacked an adapter install step and used a
+workspace-relative link to examples. The runner boundary checker was not run
+against real sibling project metadata in CI.
+
+These findings were corrected in runner `6f500397`, adapters `dd8c6b2`, and
+examples `69181e9`. The CI workflows now check out the pinned sibling commits;
+the real three-repository boundary command passes. The three evaluation
+projects pin the historical DAR 0.1.21 source at
+`5ff5dc5994e1efe658a64d76e9d67e72ffbcff53`, and Poetry regenerated each lock
+under Python 3.14.7. The dated 2026-10-03 preflight receipt remains unchanged as
+historical evidence. `poetry check --lock`, scaffold checks, YAML parsing, and
+`git diff --check` pass for the changed repositories. Adapter documentation
+sources were regenerated; the Sphinx HTML build was unavailable because
+`sphinx-build` is not installed. No full test suite, live model run, or remote
+CI run was performed.

@@ -778,12 +778,16 @@ is complete, with final packaging afterward.
     237 and 64 tests. Runner/adapters/examples Ruff and docs, runner dependency
     boundary check, examples and adapter staging scaffold checks, and group
     `poetry check --lock` passed. Local wheel metadata and installed sibling
-    suites establish compatibility with DAR 0.3.0. The adapter standalone
-    lock remains stale at DAR 0.1.28 and stays deferred to T005b-index. Active
-    source/docs search found no stale checkout paths, removed imports, old CLI
-    commands, or undeclared reverse dependencies. Representative provenance
-    was rechecked with `git log`/`git blame` for floorplan, Fastmail report and
-    runtime, decision adapters, and Qwen3; the T012c receipt records its
+    suites establish compatibility with DAR 0.3.0. At T018 time the adapter
+    lock remained stale at DAR 0.1.28; T005b-git later closed that gate with
+    pinned GitHub sources. The initial source/docs search reported no stale
+    checkout paths, removed imports, old CLI commands, or undeclared reverse
+    dependencies. A subsequent split review found stale CI refs, evaluator
+    paths, and cross-repository documentation links; see the post-T018 review
+    follow-up in `validation.md`, which records their corrections.
+    Representative provenance was rechecked with `git log`/`git blame` for
+    floorplan, Fastmail report and runtime, decision adapters, and Qwen3; the
+    T012c receipt records its
     source baseline, destination paths, ref, and verified provenance. Exact
     historical filter invocations/source-side path arguments for T008a/T012a/
     T012c and mixed-file test history were not retained; the inventory records
