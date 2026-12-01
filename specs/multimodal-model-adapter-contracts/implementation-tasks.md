@@ -38,9 +38,12 @@
 - Trace: FR-001/004/005; AC-001/002/006; DAR-M2 steps 1–2.
 - Touch points: new `src/dynamic_agent_runner/model_adapter_contracts.py`,
   `src/dynamic_agent_runner/__init__.py`, `tests/test_model_adapter_contracts.py`.
-- Test first: canonical digest stability and sensitivity; invalid identity,
-  material, capability-variant, modality-combination, output-mode, and limit
-  values fail; unsupported operation/combinations reject before adapter call.
+- Test first: canonical digest stability; changing each admission-affecting
+  identity, material, capability-variant, operation, input-combination,
+  output-mode, and limit field changes the digest. Invalid values and
+  unsupported operation/combinations fail in the capability validator. These
+  tests stop at the validation boundary; the later execution-façade task proves
+  that rejection occurs before adapter invocation.
 - Implement: the approved D1.2 identity, material, capability profile/variant,
   descriptor, and `ModelAdapterLimits` values and validators. Keep each exact
   operation × input combination × output mode together in one variant; do not
@@ -126,9 +129,11 @@
 - Trace: FR-008; AC-003/004/007.
 - Touch points: adapter execution façade, package-owned errors/traces, and
   `tests/test_model_adapter_execution.py`.
-- Test first: pre-dispatch deadline/cancellation, cancellation during adapter
-  execution, late result, adapter exception, malformed result, cleanup failure,
-  and redaction. Assert cooperative signal, authority revocation, late-result
+- Test first: pre-dispatch rejection of an undeclared operation or input/output
+  variant with zero adapter calls; pre-dispatch deadline/cancellation,
+  cancellation during adapter execution, late result, adapter exception,
+  malformed result, cleanup failure, and redaction. Assert cooperative signal,
+  authority revocation, late-result
   suppression, and DAR-owned cleanup; do not assert forced in-process stop or
   runtime-memory reclamation.
 - Implement: admission/publication checks, cooperative cancellation
@@ -206,6 +211,11 @@ occurs after the package is available. The review also led to explicit per-task
 dependency edges and concrete test modules. Ponytail review found no
 remaining blocker after those edits. Runtime qualification remains outside
 DAR's contract completion and is not claimed by these tasks.
+
+The pre-approval source audit also clarified that IMPL-DAR-001 validates
+capability selection without claiming dispatch behavior; IMPL-DAR-007 owns the
+execution-level zero-call assertion for unsupported variants. The digest test
+now explicitly varies each admission-affecting field.
 
 ## Approval
 
