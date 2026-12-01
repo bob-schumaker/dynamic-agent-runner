@@ -132,7 +132,12 @@ is complete, with final packaging afterward.
   - [ ] T005b-index — deferred until final packaging: resolve sibling package
     versions from configured indexes, generate/verify the portable lockfile,
     and run a clean declared-index install. This does not block feature work;
-    final package artifacts must be available before this check can pass.
+    final package artifacts must be available before this check can pass. The
+    post-T019 retry on 2026-11-30 still cannot resolve DAR `>=0.3.0,<0.4.0`;
+    the examples resolver also received Artifactory authorization errors for
+    the adapter package on both configured indexes. Neither lockfile changed,
+    and no clean install was attempted because dependency resolution failed.
+    Package publication remains a separate authorization gate.
   - [x] T005c — added identical package-build helpers and package-specific build setup
     to both staging checkouts. The
     helpers use the root build's version convention, pin `build==1.6.1`, and

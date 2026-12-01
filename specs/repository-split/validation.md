@@ -1224,3 +1224,16 @@ and sdist both require `dynamic-agent-runner>=0.3.0,<0.4.0`. Examples wheel
 and sdist require the same DAR range and retain the optional adapters range
 `>=0.1.0,<0.2.0`. T005b-index remains deferred; no artifacts were published.
 T018 and T019 are complete.
+
+### 2026-11-30 T005b-index retry after final builds
+
+Retried `poetry lock` in both sibling repositories after building T019
+artifacts. Adapter resolution failed because no indexed version satisfies
+`dynamic-agent-runner>=0.3.0,<0.4.0`. Examples resolution returned
+Artifactory authorization errors for `dynamic-agent-adapters` on both
+configured indexes and then failed to find the required DAR 0.3.0 range.
+Neither lockfile changed. A clean declared-index install was not attempted
+because dependency solving could not produce a lock. This remains the sole
+open repository-split task; closing it requires the packages to be available
+on the configured indexes, with publication handled as a separate authorized
+release action.
