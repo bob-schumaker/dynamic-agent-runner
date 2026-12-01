@@ -1201,6 +1201,26 @@ that released plugin artifact independently from the unreleased source
 candidate at 0.3.0. Updating and publishing the plugin payload is a separate
 plugin release action.
 
-`git diff --check` passed. T018 is complete; T019 final distribution builds
-remain. T005b-index remains deferred because the compatible 0.3.0 runner wheel
-is not published to the configured package index.
+`git diff --check` passed. T018 is complete. T005b-index remains deferred
+because the compatible 0.3.0 runner wheel is not published to the configured
+package index.
+
+### 2026-11-30 T019 final package artifacts
+
+`poetry build` completed in each accepted repository checkout. Metadata was
+read from both wheel `METADATA` and sdist `PKG-INFO`:
+
+| Repository | Accepted source commit | Version | Artifact | SHA-256 |
+| --- | --- | --- | --- | --- |
+| DAR | `10e178d7` | `0.3.0` | `dynamic_agent_runner-0.3.0-py3-none-any.whl` | `2478c46f3a90cc759058c50a7d5d51d3a25931f38771850268e3cdd65563648b` |
+| DAR | `10e178d7` | `0.3.0` | `dynamic_agent_runner-0.3.0.tar.gz` | `c0582c6055401844b4305f41b1fdfb0d29a17a783cbf6acf2814eed4a15540f2` |
+| Adapters | `456aa543` | `0.1.0` | `dynamic_agent_adapters-0.1.0-py3-none-any.whl` | `e531cff2731e5cac5b8c4982ab3e17925c39aa323a8b81c7feafe060eeaad285` |
+| Adapters | `456aa543` | `0.1.0` | `dynamic_agent_adapters-0.1.0.tar.gz` | `bccc60cf44fb03f63168316d238fa94f91841fddec30ddd3b141496b8d99d110` |
+| Examples | `38cfb7a` | `0.1.0` | `dynamic_agent_examples-0.1.0-py3-none-any.whl` | `b722da13954e22928011daa103713bc585b0fa0eea01185a50ba4572a2ec2b31` |
+| Examples | `38cfb7a` | `0.1.0` | `dynamic_agent_examples-0.1.0.tar.gz` | `48c8a9a0004f46aea44d0b6cda6310887ec2034db4e944f2b213fcff2477c94c` |
+
+DAR wheel and sdist both report `dynamic-agent-runner==0.3.0`. Adapter wheel
+and sdist both require `dynamic-agent-runner>=0.3.0,<0.4.0`. Examples wheel
+and sdist require the same DAR range and retain the optional adapters range
+`>=0.1.0,<0.2.0`. T005b-index remains deferred; no artifacts were published.
+T018 and T019 are complete.

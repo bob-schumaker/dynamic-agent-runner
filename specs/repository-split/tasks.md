@@ -791,7 +791,7 @@ is complete, with final packaging afterward.
 
 ### M7 — Final package build
 
-- [ ] T019 [release] Build final distributions after development and
+- [x] T019 [release] Build final distributions after development and
   acceptance work is complete.
   - Owner: each sibling repository maintainer.
   - Spec: FR-004, FR-006.
@@ -802,6 +802,11 @@ is complete, with final packaging afterward.
     verify wheel and source-distribution metadata for all three repositories.
   - Evidence: final artifacts identify their accepted source revisions and pass
     package metadata checks. Do not publish or release them as part of T019.
+    On 2026-11-30, `poetry build` produced wheels and sdists from DAR commit
+    `10e178d7`, adapter commit `456aa543`, and examples commit `38cfb7a`. All
+    six artifact metadata records match the source package versions and
+    declared sibling dependency ranges; SHA-256 receipts are in `validation.md`.
+    No package was published.
 
 ## Checkpoints
 
