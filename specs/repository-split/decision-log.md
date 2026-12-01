@@ -20,6 +20,15 @@
   verification remain deferred to T005b-index. No package was published.
   Source: T017 tag/API audit, the accepted 0.2.1 v4 package descriptor, current
   runner API history, and installed local-wheel test results in `validation.md`.
+- 2026-11-30 — Keep the Agent Engineering plugin's released DAR selector at
+  0.1.21 while the runner 0.3.0 source candidate remains unpublished. The
+  plugin is separately versioned (0.1.5); its current release payload and
+  generated tree must continue to validate against the released 0.1.21 wheel.
+  Updating that plugin payload is a separate plugin release action. The
+  release-contract unit tests now use explicit 0.1.21 project metadata instead
+  of assuming the unreleased runner source version is already the plugin's
+  release. Source: current runtime release descriptor, plugin manifest, and
+  T018 release-contract checks.
 - 2026-11-29 — Approve a construction request consisting of a DAR-owned
   pattern and ordered typed sources (`local_path` or Hugging Face repository
   ID). Patterns define source positions and roles. DAR enumerates only

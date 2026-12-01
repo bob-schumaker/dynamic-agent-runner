@@ -1162,3 +1162,45 @@ still points to DAR 0.1.28 and cannot resolve the unpublished 0.3.0 artifact;
 examples has no portable lock. These declared-index checks remain under
 T005b-index. Canonical repository links match Git `origin`, and the two stale
 absolute checkout paths in the runner handoff are now repo-relative.
+
+### 2026-11-30 T018 final three-repository acceptance
+
+The final runner suite passed 2,981 tests, with 3 skipped and 7 deselected.
+The runner's duplicate `test_model_interface_matrix.py` cases that imported
+the removed runner script were deleted; the shared runner-owned scenario
+catalog checks remain, and the complete adapter matrix suite passed 23 tests.
+Six fake Transformers/PEFT tests now provide a local `torch.inference_mode`
+context stub; the dedicated inference-mode behavior test keeps its own fake.
+This keeps the default test command independent of the optional torch extra.
+The adapter and examples full suites passed 237 and 64 tests.
+
+Runner Ruff, repository-boundary checks, and Sphinx passed. Adapter Ruff,
+staging scaffold checks, and warning-clean Sphinx passed; examples Ruff,
+staging scaffold checks, and warning-clean Sphinx passed. The group
+`poetry check --lock` passed and resolves the three local package paths.
+Adapter standalone `poetry check --lock` still fails because its lock resolves
+DAR 0.1.28, below `>=0.3.0,<0.4.0`; this remains the explicitly deferred
+T005b-index artifact gate. No published package or remote CI result is claimed.
+
+The runner dependency-boundary checker passed. Searches across active source,
+tests, READMEs, and docs found no retired runner imports, removed Fastmail or
+floorplan commands, old checkout paths, or stale pre-0.3 sibling ranges.
+Representative `git log` and `git blame` checks passed for the examples
+floorplan implementation, Fastmail report/runtime refs, adapter decision
+implementation, and the adapter `history/qwen3` ref. T012c records its source
+baseline, filter tool, preserved paths, destination ref, and representative
+provenance. The exact historical filter commands/source-side path arguments
+for T008a, T012a, and T012c were not retained; the inventory records those
+missing values as explicit exceptions instead of reconstructing them as facts.
+Mixed-file test history is also a documented function-history exception. No
+external/live checks were made.
+
+The Agent Engineering plugin remains separately released at 0.1.5 and pins
+the latest released DAR runtime 0.1.21. Its release-contract tests validate
+that released plugin artifact independently from the unreleased source
+candidate at 0.3.0. Updating and publishing the plugin payload is a separate
+plugin release action.
+
+`git diff --check` passed. T018 is complete; T019 final distribution builds
+remain. T005b-index remains deferred because the compatible 0.3.0 runner wheel
+is not published to the configured package index.

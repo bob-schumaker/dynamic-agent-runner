@@ -753,7 +753,7 @@ is complete, with final packaging afterward.
 
 ### M6 — Final release-readiness verification
 
-- [ ] T018 [validation] Run the final three-repository lifecycle, compatibility,
+- [x] T018 [validation] Run the final three-repository lifecycle, compatibility,
   ownership, and provenance matrix.
   - Owner: migration owner, with each repository maintainer for its checks.
   - Spec: FR-001 through FR-006.
@@ -768,10 +768,26 @@ is complete, with final packaging afterward.
     graph; `git log`/`git blame`; `git diff --check`.
   - Evidence: every acceptance criterion maps to command/result and owning repo;
     each history receipt records its source commit, filtered paths, filter
-    command and pinned tool version, resulting destination refs, representative
-    `git log`/`git blame` results, and any exception with its rationale. No
+    command where preserved, pinned tool version, resulting destination refs,
+    representative `git log`/`git blame` results, and any exception with its
+    rationale. No
     unowned or duplicate implementation, stale links, live-call requirement,
-    or unexplained history exception remains.
+    or unexplained history exception remains. On 2026-11-30, all 2,981 DAR
+    tests passed (3 skipped, 7 deselected); adapter and examples suites passed
+    237 and 64 tests. Runner/adapters/examples Ruff and docs, runner dependency
+    boundary check, examples and adapter staging scaffold checks, and group
+    `poetry check --lock` passed. Local wheel metadata and installed sibling
+    suites establish compatibility with DAR 0.3.0. The adapter standalone
+    lock remains stale at DAR 0.1.28 and stays deferred to T005b-index. Active
+    source/docs search found no stale checkout paths, removed imports, old CLI
+    commands, or undeclared reverse dependencies. Representative provenance
+    was rechecked with `git log`/`git blame` for floorplan, Fastmail report and
+    runtime, decision adapters, and Qwen3; the T012c receipt records its
+    source baseline, destination paths, ref, and verified provenance. Exact
+    historical filter invocations/source-side path arguments for T008a/T012a/
+    T012c and mixed-file test history were not retained; the inventory records
+    these explicit exceptions without inventing historical values. No remote
+    CI, publish, or live model/mailbox call was performed.
 
 ### M7 — Final package build
 

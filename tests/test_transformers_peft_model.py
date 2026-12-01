@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,6 +30,15 @@ from dynamic_agent_runner.workflow_host.descriptor import DeclaredInputConverter
 class FakeImage:
     width = 1
     height = 1
+
+
+@pytest.fixture
+def fake_torch_inference_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(
+        sys.modules,
+        "torch",
+        SimpleNamespace(inference_mode=nullcontext),
+    )
 
 
 def _test_transformers_recipe() -> LocalModelPreparationRecipe:
@@ -2984,7 +2994,9 @@ def test_default_loader_attaches_peft_before_placing_the_complete_model_on_mps(
 
 
 def test_mps_loader_targets_wrapped_model_device_for_generation(  # noqa: C901
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    fake_torch_inference_mode: None,
 ) -> None:
     import dynamic_agent_runner.workflow_host.transformers_peft_model as runner
 
@@ -3214,7 +3226,9 @@ def test_generic_runner_rejects_an_invalid_closure_before_loading(
     assert loader_called is False
 
 
-def test_loaded_backend_uses_deterministic_template_and_decodes_only_suffix() -> None:
+def test_loaded_backend_uses_deterministic_template_and_decodes_only_suffix(
+    fake_torch_inference_mode: None,
+) -> None:
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         _LoadedTransformersPeftBackend,
     )
@@ -3276,6 +3290,7 @@ def test_loaded_backend_uses_deterministic_template_and_decodes_only_suffix() ->
 
 def test_loaded_backend_adds_json_prefix_filter_only_for_json_mode(  # noqa: C901
     monkeypatch: pytest.MonkeyPatch,
+    fake_torch_inference_mode: None,
 ) -> None:
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         _LoadedTransformersPeftBackend,
@@ -3360,7 +3375,9 @@ def test_loaded_backend_adds_json_prefix_filter_only_for_json_mode(  # noqa: C90
     ) == [1, 2]
 
 
-def test_loaded_backend_generates_from_private_packed_inputs() -> None:
+def test_loaded_backend_generates_from_private_packed_inputs(
+    fake_torch_inference_mode: None,
+) -> None:
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         _LoadedTransformersPeftBackend,
     )
@@ -3401,7 +3418,9 @@ def test_loaded_backend_generates_from_private_packed_inputs() -> None:
     assert calls["slice"] == (slice(None), slice(3, None))
 
 
-def test_loaded_backend_reports_when_generation_reaches_its_token_ceiling() -> None:
+def test_loaded_backend_reports_when_generation_reaches_its_token_ceiling(
+    fake_torch_inference_mode: None,
+) -> None:
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         _LoadedTransformersPeftBackend,
     )
@@ -3489,7 +3508,9 @@ def test_generic_runner_clears_sealed_image_after_backend_failures(
     assert adapter._sealed_image is None
 
 
-def test_loaded_backend_rejects_empty_generated_output() -> None:
+def test_loaded_backend_rejects_empty_generated_output(
+    fake_torch_inference_mode: None,
+) -> None:
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         _LoadedTransformersPeftBackend,
     )

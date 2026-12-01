@@ -3,8 +3,8 @@
 # Repository Split Migration Inventory
 
 Status: T001–T004, T005a, T006, T007, T008a, T008b1, T008b2, T008c, T011,
-T013, T014a–T014d, T015–T017, and Fastmail report/package transfers are
-complete; T005b-index and T018 onward remain open.
+T013, T014a–T014d, T015–T018, and Fastmail report/package transfers are
+complete; T005b-index and T019 remain open.
 
 ## Source baseline
 
@@ -678,6 +678,10 @@ source-to-destination mapping; focused commands are stated above.
   DAR `develop` history. Destination branch is `main`, with no remote.
 - Source paths were the six `workflow_host/{jevstyle,julia1,kev,laya_mlx,litellm,von}_decision_adapter.py` modules and their six matching `tests/test_*_decision_adapter.py` files. Each module was renamed into `src/dynamic_agent_adapters/decision_adapters/`; tests retained their relative test path.
 - Filter also retained the previously transferred OpenAI adapter module/test/spec paths. The filtered repository was reconstructed from the same DAR history so both adapter slices share provenance without importing unrelated DAR files.
+- The original shell command was not retained. The recorded source-path set,
+  pinned tool commit, destination path mapping, and `git log`/`git blame`
+  checks are the available reproducibility evidence; do not treat a
+  reconstructed command as the exact historical invocation.
 - Representative source history: Jev-Style `e36a278` (2026-10-04); Julia, Kev, Laya-MLX, and Von `f8add08` (2026-10-02); LiteLLM `23a143f` (2026-10-25). `git log` and `git blame` verified the destination paths retain original authors and dates.
 - No path-history exception was needed for these six modules/tests. Their detailed source-to-destination pytest IDs remain in the T002 crosswalk above.
 
@@ -689,6 +693,10 @@ source-to-destination mapping; focused commands are stated above.
   `specs/fastmail-inbox-triage/` corpus, both deidentified Fastmail fixtures,
   and the synthetic support-matrix fixture. The report module was renamed to
   `src/dynamic_agent_examples/fastmail/report.py`.
+- The original shell command was not retained. The source-path set and rename
+  mapping above, pinned tool commit, destination ref, and the recorded
+  `git log`/`git blame` evidence are available; no reconstructed command is
+  claimed as the exact historical invocation.
 - Destination ref: `dynamic-agent-examples` `history/fastmail`; no remote was
   configured.
 - Verification: `git log` on the ref retains the report/parser test history,
@@ -696,6 +704,27 @@ source-to-destination mapping; focused commands are stated above.
   (Bob Schumaker, 2026-09-05, “fix: normalize Fastmail triage projections”).
   `git blame` attributes the report module's initial lines to Bob Schumaker on
   2026-09-05. The filtered ref contains the spec and fixture histories too.
+
+### T012c Fastmail runtime history receipt
+
+- Source baseline: DAR `develop` at
+  `d4fbc35471bdc8c3ddba78886bdbc41cf4a28b23`.
+- Filter tool/version: `git-filter-repo` commit `a40bce548d2c`.
+- Destination ref: examples `history/fastmail-runtime`.
+- Preserved destination paths (verified with `git ls-tree`): Fastmail binding,
+  model, live-probe, and support-probe modules;
+  `test_fastmail_live_probe.py`, `test_fastmail_support_probe_script.py`,
+  `test_fastmail_triage_model.py`; and `specs/fastmail-inbox-triage/**`.
+- The original shell command and all source-side renamed path arguments were
+  not retained. The source baseline, pinned tool commit, destination paths,
+  ref, and representative `git log`/`git blame` are recorded; this is an
+  explicit provenance exception, not an asserted reconstruction.
+- Verification: `git log` on
+  `src/dynamic_agent_examples/fastmail/binding.py` ends at `5bfe19a`; `git
+  blame` attributes its opening lines to `d43784db` (2026-09-05). The mixed
+  `test_dar_authoring_runner.py` cases and support-command script have no path
+  history on this ref; their function-level destination history is the
+  recorded exception. No remote is configured.
 
 ## Post-base-split clean-break work map
 
