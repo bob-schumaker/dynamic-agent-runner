@@ -877,6 +877,59 @@ def test_generation_facade_admits_exact_total_input_limit_and_rejects_one_byte_o
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize("limit_name", ["max_output_bytes", "max_result_bytes"])
+def test_generation_facade_admits_exact_text_output_limit_and_rejects_one_byte_over(
+    limit_name: str,
+) -> None:
+    descriptor, _ = _descriptor()
+    descriptor = replace(
+        descriptor,
+        profile=replace(
+            descriptor.profile,
+            variants=(replace(
+                descriptor.profile.variants[0],
+                input_modalities=frozenset({"text"}),
+            ),),
+        ),
+    )
+    output = "ok"
+    calls = []
+
+    class Adapter:
+        def generate(self, request, *, context):
+            calls.append(request)
+            return ModelGenerationResult(identity=descriptor.identity, text=output)
+
+    request = ModelGenerationRequest(
+        identity=descriptor.identity,
+        input_parts=(ModelInputPart("p", "text", text="input"),),
+        output_mode="text",
+    )
+    binding = ModelAdapterBinding(descriptor=descriptor, adapter=Adapter())
+    facade = ModelAdapterExecutionFacade()
+
+    result = asyncio.run(facade.execute_generation(
+        binding, request,
+        issuer_id="host-a", invocation_id=f"exact-{limit_name}",
+        now=datetime(2026, 12, 1, tzinfo=UTC), cancellation=_Cancellation(),
+        effective_limits=ModelAdapterLimits(**{limit_name: len(output.encode("utf-8"))}),
+    ))
+    assert result.text == output
+    assert len(calls) == 1
+
+    output = "ok!"
+    with pytest.raises(ModelAdapterExecutionError, match="declared limits"):
+        asyncio.run(facade.execute_generation(
+            binding, request,
+            issuer_id="host-a", invocation_id=f"over-{limit_name}",
+            now=datetime(2026, 12, 1, tzinfo=UTC), cancellation=_Cancellation(),
+            effective_limits=ModelAdapterLimits(
+                **{limit_name: len("ok".encode("utf-8"))},
+            ),
+        ))
+    assert len(calls) == 2
+
+
 def test_generation_facade_publishes_only_validated_audio_results() -> None:
     descriptor = _audio_output_descriptor()
     service = ModelOutputHandleService(owner="host-a", max_staged_bytes=32)
