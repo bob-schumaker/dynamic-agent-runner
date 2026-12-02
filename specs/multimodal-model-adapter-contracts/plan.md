@@ -576,10 +576,11 @@ does not weaken the generic DAR contract.
 The user confirmed revised AC-008, approved the plans, and later approved both
 implementation task lists on 2026-12-01. DAR-M1 and the provisional six-profile
 ADP-M2 mapping are complete; implementation is authorized under the approved
-task list. IMPL-DAR-001–005 are complete and DAR-M2 exits; IMPL-DAR-006 is
-active. The final
-ADP-M2 mapping and immutable DAR artifact remain hard completion/consumer
-gates. External release publication requires separate explicit authorization.
+task list. IMPL-DAR-001–010 and DAR-M1–M5 are complete, including the final
+ADP-M2 consumer witness and immutable package handoff. Adapter runtime
+qualification remains separately owned by ADP-M4; it does not reopen DAR
+contract completion. External release publication requires separate explicit
+authorization.
 
 ## Review-to-readiness record — 2026-12-01
 

@@ -4,9 +4,9 @@
 
 - Feature slug: `multimodal-model-adapter-contracts`
 - Mode: guided
-- Artifact type: proposed feature and contract specification
-- Status: Approved for planning (2026-12-01); clarified AC-008 confirmed by
-  user (2026-12-01)
+- Artifact type: feature and contract specification
+- Status: Approved for implementation (2026-12-01); implementation complete
+  (2026-12-01); clarified AC-008 confirmed by user (2026-12-01)
 - Owner: dynamic-agent-runner public model boundary
 - Date: 2026-11-30
 - Component manifest: [`discovery.md`](discovery.md)
