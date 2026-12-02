@@ -633,6 +633,44 @@ def test_generation_facade_suppresses_cancelled_or_expired_results() -> None:
         )
 
 
+@pytest.mark.parametrize("return_awaitable", [False, True])
+def test_generation_facade_classifies_cooperative_cancellation_inside_adapter(
+    return_awaitable: bool,
+) -> None:
+    descriptor = _text_generation_descriptor()
+    cancellation = _Cancellation()
+
+    class Adapter:
+        def generate(self, request, *, context):
+            def cancel_and_raise():
+                cancellation.cancel()
+                context.raise_if_cancelled()
+
+            if return_awaitable:
+                async def invoke():
+                    cancel_and_raise()
+
+                return invoke()
+            cancel_and_raise()
+
+    request = ModelGenerationRequest(
+        identity=descriptor.identity,
+        input_parts=(ModelInputPart(part_id="p", kind="text", text="hello"),),
+        output_mode="text",
+    )
+    with pytest.raises(ModelAdapterExecutionError, match="cancelled"):
+        asyncio.run(
+            ModelAdapterExecutionFacade().execute_generation(
+                ModelAdapterBinding(descriptor=descriptor, adapter=Adapter()),
+                request,
+                issuer_id="host-a",
+                invocation_id="cooperative-cancel",
+                now=datetime(2026, 12, 1, tzinfo=UTC),
+                cancellation=cancellation,
+            )
+        )
+
+
 @pytest.mark.parametrize("reason", ["deadline", "cancelled"])
 def test_generation_facade_rejects_expired_or_cancelled_before_dispatch(reason: str) -> None:
     descriptor = _text_generation_descriptor()
