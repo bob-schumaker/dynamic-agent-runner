@@ -1002,7 +1002,7 @@ def _intersect_limits(
             name: (
                 min(profile_value, host_value)
                 if profile_value is not None and host_value is not None
-                else profile_value
+                else profile_value if profile_value is not None else host_value
             )
             for name in profile_limits.__dataclass_fields__
             for profile_value, host_value in (
