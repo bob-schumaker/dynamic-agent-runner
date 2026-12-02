@@ -952,6 +952,7 @@ async def _invoke_operation(method, request, context, execution_modes):
     except asyncio.CancelledError:
         raise
     except Exception:
+        _check_execution_context(context)
         raise ModelAdapterExecutionError("model adapter invocation failed") from None
     if inspect.isawaitable(raw_result):
         if ModelExecutionMode.ASYNC not in execution_modes:
@@ -964,6 +965,7 @@ async def _invoke_operation(method, request, context, execution_modes):
         except asyncio.CancelledError:
             raise
         except Exception:
+            _check_execution_context(context)
             raise ModelAdapterExecutionError("model adapter invocation failed") from None
     if ModelExecutionMode.SYNC not in execution_modes:
         raise ModelAdapterExecutionError("adapter returned an undeclared synchronous result")
