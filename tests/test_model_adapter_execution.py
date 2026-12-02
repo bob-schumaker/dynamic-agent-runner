@@ -823,6 +823,50 @@ def test_generation_facade_discards_staged_audio_after_cancellation() -> None:
         service.resolve_published(staged[0], invocation_id="cancelled-audio")
 
 
+def test_generation_facade_keeps_atomic_publication_when_cancelled_after_commit(
+    monkeypatch,
+) -> None:
+    descriptor = _audio_output_descriptor()
+    service = ModelOutputHandleService(owner="host-a", max_staged_bytes=32)
+    cancellation = _Cancellation()
+    publish = ModelOutputHandleService._publish
+
+    def publish_then_cancel(service, publisher, handles):
+        result = publish(service, publisher, handles)
+        cancellation.cancel()
+        return result
+
+    monkeypatch.setattr(ModelOutputHandleService, "_publish", publish_then_cancel)
+
+    class Adapter:
+        def generate(self, request, *, context):
+            handle = context.output_publisher.stage(
+                modality="audio", media_type="audio/pcm-f32le", content=b"1234",
+                sample_count=4, duration_ms=50,
+            )
+            return ModelGenerationResult(
+                identity=descriptor.identity, media_outputs=(handle,)
+            )
+
+    result = asyncio.run(
+        ModelAdapterExecutionFacade(output_handles=service).execute_generation(
+            ModelAdapterBinding(descriptor=descriptor, adapter=Adapter()),
+            ModelGenerationRequest(
+                identity=descriptor.identity,
+                input_parts=(ModelInputPart(part_id="p", kind="text", text="say"),),
+                output_mode="audio",
+            ),
+            issuer_id="host-a", invocation_id="committed-audio",
+            now=datetime(2026, 12, 1, tzinfo=UTC), cancellation=cancellation,
+        )
+    )
+
+    assert cancellation.cancelled
+    assert service.resolve_published(
+        result.media_outputs[0], invocation_id="committed-audio"
+    ) == b"1234"
+
+
 def test_generation_facade_redacts_cleanup_failures(monkeypatch) -> None:
     descriptor = _audio_output_descriptor()
     service = ModelOutputHandleService(owner="host-a", max_staged_bytes=32)

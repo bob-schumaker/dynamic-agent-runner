@@ -175,6 +175,13 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
   `git diff --check`, and `poetry build` pass. Tests cover image/audio/video
   bounds, multi-output atomicity, cancellation, late results, and cleanup
   failures.
+- Follow-up race evidence (2026-12-02): a focused facade test signals
+  cancellation immediately after atomic output promotion. The invocation
+  returns its completed result and the committed handle remains readable;
+  cancellation before promotion still discards staged output. This establishes
+  post-commit cancellation as too late to reverse the completed publication.
+  Cancellation in the narrow interval after the final context check but before
+  promotion remains a cooperative race outside this test's guarantee.
 
 - Depends on: IMPL-DAR-005.
 - Trace: FR-008/010; AC-003/007/009.
