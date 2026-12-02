@@ -336,3 +336,11 @@ IMPL-DAR-001–010 and DAR-M1–M5 are complete. The 0.3.0 wheel and digest are
 recorded under IMPL-DAR-010, and adapter consumption is tracked separately in
 the sibling ADP-M3.1 task. ADP-M4 runtime qualification and external release
 remain separately gated.
+
+## Current workspace revalidation — 2026-12-01
+
+- Source revision: `d75e0e7bfe1bf6e667736d6c357a06b8570e06a9`.
+- `env -u VIRTUAL_ENV poetry run python -m pytest -q` — 3065 passed, 1
+  skipped, 7 deselected.
+- This revalidation confirms the current DAR workspace. It does not replace
+  the immutable 0.3.0 wheel identity recorded under IMPL-DAR-010.
