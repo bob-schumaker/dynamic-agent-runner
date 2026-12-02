@@ -285,6 +285,7 @@ class ModelOutputHandleService:
         output_mode: str,
         invocation_id: str,
         now: datetime,
+        effective_limits: ModelAdapterLimits | None = None,
     ) -> ModelOutputPublisher:
         if not isinstance(descriptor, ModelAdapterDescriptor):
             raise ModelOutputHandleError("model output descriptor is invalid")
@@ -305,6 +306,7 @@ class ModelOutputHandleService:
             service=self,
             descriptor=descriptor,
             variant=variant,
+            limits=_intersect_limits(variant.limits, effective_limits),
             invocation_id=invocation_id,
             created_at=_utc(now),
         )
@@ -335,7 +337,7 @@ class ModelOutputHandleService:
             or not content
         ):
             raise ModelOutputHandleError("model output is undeclared or invalid")
-        limits = publisher.variant.limits
+        limits = publisher.limits
         if limits.max_output_bytes is None or len(content) > limits.max_output_bytes:
             raise ModelOutputHandleError("model output exceeds declared limits")
         if selected_modality is ModelModality.AUDIO:
@@ -462,16 +464,18 @@ class _ScopedModelOutputPublisher:
     service: ModelOutputHandleService
     descriptor: ModelAdapterDescriptor
     variant: ModelCapabilityVariant
+    limits: ModelAdapterLimits
     invocation_id: str
     created_at: datetime
     handles: list[ModelMediaOutputHandle]
     staged_bytes: int = 0
     active: bool = True
 
-    def __init__(self, *, service, descriptor, variant, invocation_id, created_at):
+    def __init__(self, *, service, descriptor, variant, limits, invocation_id, created_at):
         self.service = service
         self.descriptor = descriptor
         self.variant = variant
+        self.limits = limits
         self.invocation_id = invocation_id
         self.created_at = created_at
         self.handles = []
@@ -779,6 +783,7 @@ class ModelAdapterExecutionFacade:
                     output_mode=request.output_mode,
                     invocation_id=invocation_id,
                     now=now,
+                    effective_limits=limits,
                 )
             context = ModelAdapterExecutionContext(
                 invocation_id=invocation_id,

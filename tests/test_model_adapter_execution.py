@@ -394,6 +394,74 @@ def _audio_output_descriptor() -> ModelAdapterDescriptor:
     )
 
 
+def test_generation_facade_applies_host_limits_while_staging_audio_output() -> None:
+    now = datetime(2026, 12, 1, tzinfo=UTC)
+    descriptor = ModelAdapterDescriptor(
+        identity=ModelAdapterIdentity("adapter", "profile", "model", "r1", "runtime"),
+        profile=ModelCapabilityProfile(
+            permitted_uses=frozenset({"workflow"}),
+            variants=(ModelCapabilityVariant(
+                operation="generation",
+                input_modalities=frozenset({"text"}),
+                output_mode="audio",
+                output_modalities=frozenset({"audio"}),
+                limits=ModelAdapterLimits(max_input_bytes=1024, max_input_parts=2),
+                output_formats=frozenset({"audio/pcm-f32le"}),
+            ),),
+        ),
+        materials=(),
+        contract_version="v1",
+    )
+    service = ModelOutputHandleService(owner="host-a", max_staged_bytes=32)
+
+    class Adapter:
+        def generate(self, request, *, context):
+            handle = context.output_publisher.stage(
+                modality="audio", media_type="audio/pcm-f32le", content=b"1234",
+                sample_count=2, duration_ms=50,
+            )
+            return ModelGenerationResult(
+                identity=descriptor.identity, media_outputs=(handle,)
+            )
+
+    request = ModelGenerationRequest(
+        identity=descriptor.identity,
+        input_parts=(ModelInputPart(part_id="p", kind="text", text="say"),),
+        output_mode="audio",
+    )
+    limits = ModelAdapterLimits(
+        max_output_bytes=4,
+        max_output_audio_samples=2,
+        max_output_audio_duration_ms=50,
+        max_result_bytes=128,
+    )
+    facade = ModelAdapterExecutionFacade(output_handles=service)
+
+    result = asyncio.run(facade.execute_generation(
+        ModelAdapterBinding(descriptor=descriptor, adapter=Adapter()), request,
+        issuer_id="host-a", invocation_id="host-limited-audio",
+        now=now, cancellation=_Cancellation(), effective_limits=limits,
+    ))
+
+    assert service.resolve_published(
+        result.media_outputs[0], invocation_id="host-limited-audio"
+    ) == b"1234"
+
+    with pytest.raises(ModelAdapterExecutionError, match="invocation failed"):
+        asyncio.run(facade.execute_generation(
+            ModelAdapterBinding(descriptor=descriptor, adapter=Adapter()), request,
+            issuer_id="host-a", invocation_id="host-limited-audio-rejected",
+            now=now, cancellation=_Cancellation(),
+            effective_limits=ModelAdapterLimits(
+                max_output_bytes=4,
+                max_output_audio_samples=1,
+                max_output_audio_duration_ms=50,
+                max_result_bytes=128,
+            ),
+        ))
+    assert service._records == {}
+
+
 def test_audio_outputs_are_bounded_and_published_atomically() -> None:
     assert dar.ModelOutputHandleService is ModelOutputHandleService
     assert dar.ModelMediaOutputHandle is ModelMediaOutputHandle
