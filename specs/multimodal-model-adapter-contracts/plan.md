@@ -486,14 +486,15 @@ fixtures.
    as part of this milestone; that requires a separate explicit release gate.
 
 **Handoff evidence (2026-12-01):** source revision
-`abffd295b2842793996bdb84d8271d702dfdd975`; package
+`80a66dfd414c25e046a24c49d067d93d37d4a7c1`; package
 `dynamic-agent-runner` 0.1.21; wheel
 `dist/dynamic_agent_runner-0.1.21-py3-none-any.whl`; SHA-256
-`04ff72983c0e56b5c6591e5315db0d6e75eecd5cf369da89562e1312a5cd61a6`.
-Built with `poetry build --format wheel`. The sibling adapter plan records the
-final six-profile mapping witness; its public API fixture passes. The wheel is
-available locally; publishing its source revision to GitHub is separately
-gated and required before the adapter can pin it as its upstream dependency.
+`402b2c48571e4725a43af1a4620be14d769d9611543255c956e0b687afcbcebd`.
+Built with `poetry build --format wheel`. The focused sync/awaitable
+cooperative-cancellation regression passes; the full suite passes 3195 tests,
+with 4 skipped and 7 deselected. The source revision is published on the
+approved `dar-multimodal-candidate` branch and is the adapter's pinned upstream
+dependency. No tag or external registry release was created.
 
 **Exit:** the contract is exported, documented, packaged, the sibling adapter
 can consume it using only the public API, and ADP-M2's reviewed six-profile
@@ -631,8 +632,9 @@ repository-owned [DAR implementation tasks](implementation-tasks.md) and
 for user review at that point. The user approved both implementation task
 lists on 2026-12-01. DAR-M2 is complete (IMPL-DAR-001–004); DAR-M3 and DAR-M4
 are complete (IMPL-DAR-005–008); API guidance and interoperability fixture
-are complete (IMPL-DAR-009). DAR-M5 packaging is active (IMPL-DAR-010), with
-the final six-profile consumer witness recorded in the adapter plan. All six
+are complete (IMPL-DAR-009). DAR-M5 packaging and handoff are complete
+(IMPL-DAR-010), with the final six-profile consumer witness recorded in the
+adapter plan and the candidate source revision published. All six
 profiles remain unresolved/unavailable pending host/runtime and media
 evidence. No feature requirements, modality scope, or acceptance criteria
 changed.

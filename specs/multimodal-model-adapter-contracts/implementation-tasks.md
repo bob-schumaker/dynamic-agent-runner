@@ -199,6 +199,13 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
   pass. Pre-dispatch unsupported capability, deadline, cancellation, in-call
   cancellation, late result, malformed result, cleanup failure, and no-runtime-
   termination guarantees are covered.
+- Follow-up behavior evidence (2026-12-01): the focused sync/awaitable test
+  failed because cooperative cancellation raised inside the adapter was
+  reported as a generic invocation failure. `_invoke_operation` now checks the
+  DAR-owned execution context after an adapter exception and classifies an
+  already-signaled cancellation/deadline, while preserving generic redaction
+  otherwise. Focused test — 2 passed; full runner suite — 3195 passed, 4
+  skipped, 7 deselected; Ruff and `git diff --check` passed.
 
 - Depends on: IMPL-DAR-005 and IMPL-DAR-006.
 - Trace: FR-008; AC-003/004/007.
@@ -278,12 +285,12 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
 - Status: complete (2026-12-01). Final ADP-M2.1 witness is recorded in the
   sibling adapter plan; the public fixture and all final validation pass. Built
   `dynamic-agent-runner` 0.1.21 at source revision
-  `abffd295b2842793996bdb84d8271d702dfdd975` using
+  `80a66dfd414c25e046a24c49d067d93d37d4a7c1` using
   `poetry build --format wheel`. Artifact:
   `dist/dynamic_agent_runner-0.1.21-py3-none-any.whl`, SHA-256
-  `04ff72983c0e56b5c6591e5315db0d6e75eecd5cf369da89562e1312a5cd61a6`.
+  `402b2c48571e4725a43af1a4620be14d769d9611543255c956e0b687afcbcebd`.
 - Evidence: focused contract/compatibility suite — 369 passed;
-  `poetry run pytest -q` — 3196 passed, 1 skipped, 7 deselected;
+  `poetry run pytest -q` — 3195 passed, 4 skipped, 7 deselected;
   `poetry run ruff check src tests` and `git diff --check` passed;
   `poetry run make -C docs html` succeeded with the pre-existing missing
   `integration-recipes` toctree warning; `poetry build --format wheel`
