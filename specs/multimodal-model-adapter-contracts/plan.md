@@ -486,11 +486,13 @@ fixtures.
    as part of this milestone; that requires a separate explicit release gate.
 
 **Handoff evidence (2026-12-01):** source revision
-`222198d0c83b60cee9220baa54108af8b7aeed3d`; package
+`98d8a1a8bac1ab6b06d28f7c62a57811a915b667`; package
 `dynamic-agent-runner` 0.3.0; wheel
 `dist/dynamic_agent_runner-0.3.0-py3-none-any.whl`; SHA-256
-`8f5ec065bf8459bc8a537969c58c034f9bc32022ea917cd6afea2f6e6c51c7ea`.
-Built with `poetry build --format wheel`. The sibling adapter plan records the
+`3d7fd1a0fa36c75feef7a6964bc6dfd6a04f6f469cf90632f4499fcb88f397fd`.
+Built with `poetry build --format wheel`; the full suite now passes 3063 tests
+with 3 skipped and 7 deselected, including sync/awaitable in-call cooperative
+cancellation classification. The sibling adapter plan records the
 final six-profile mapping witness; its public API fixture passes. Adapter
 installation is the next ADP-M3.1 step and is not a DAR-M5 completion gate.
 
@@ -630,8 +632,9 @@ repository-owned [DAR implementation tasks](implementation-tasks.md) and
 for user review at that point. The user approved both implementation task
 lists on 2026-12-01. DAR-M2 is complete (IMPL-DAR-001–004); DAR-M3 and DAR-M4
 are complete (IMPL-DAR-005–008); API guidance and interoperability fixture
-are complete (IMPL-DAR-009). DAR-M5 packaging is active (IMPL-DAR-010), with
-the final six-profile consumer witness recorded in the adapter plan. All six
+are complete (IMPL-DAR-009). DAR-M5 packaging and handoff are complete
+(IMPL-DAR-010), with the final six-profile consumer witness recorded in the
+adapter plan. All six
 profiles remain unresolved/unavailable pending host/runtime and media
 evidence. No feature requirements, modality scope, or acceptance criteria
 changed.

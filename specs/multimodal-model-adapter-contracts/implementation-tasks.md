@@ -199,6 +199,12 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
   pass. Pre-dispatch unsupported capability, deadline, cancellation, in-call
   cancellation, late result, malformed result, cleanup failure, and no-runtime-
   termination guarantees are covered.
+- Follow-up behavior evidence (2026-12-01): a new regression test failed for
+  both sync and awaitable adapters when they cooperatively raised cancellation
+  inside the call; the facade reported a generic failure. `_invoke_operation`
+  now checks the DAR-owned context after an adapter exception and classifies an
+  already-signaled cancellation/deadline while preserving generic redaction
+  otherwise. Focused test: 2 passed after the fix.
 
 - Depends on: IMPL-DAR-005 and IMPL-DAR-006.
 - Trace: FR-008; AC-003/004/007.
@@ -277,14 +283,16 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
 - Status: complete (2026-12-01). Final ADP-M2.1 witness is recorded in the
   sibling adapter plan; the public fixture and all final validation pass. Built
   `dynamic-agent-runner` 0.3.0 at source revision
-  `222198d0c83b60cee9220baa54108af8b7aeed3d` using `poetry build --format
+  `98d8a1a8bac1ab6b06d28f7c62a57811a915b667` using `poetry build --format
   wheel`. Artifact:
   `dist/dynamic_agent_runner-0.3.0-py3-none-any.whl`, SHA-256
-  `8f5ec065bf8459bc8a537969c58c034f9bc32022ea917cd6afea2f6e6c51c7ea`.
-- Evidence: focused suite — 357 passed; `poetry run pytest -q` — 3061 passed,
+  `3d7fd1a0fa36c75feef7a6964bc6dfd6a04f6f469cf90632f4499fcb88f397fd`.
+- Evidence: focused suite — 357 passed; `poetry run pytest -q` — 3063 passed,
   3 skipped, 7 deselected; `poetry run ruff check src tests` and
   `git diff --check` passed; `poetry run make -C docs html` and
-  `poetry build` succeeded. Public-only fixture passes.
+  `poetry build --format wheel` succeeded before commit. The lockfile was
+  regenerated with Poetry 2.5.2 to include the declared
+  `openai-model-registry` dependency. Public-only fixture passes.
 - Trace: AC-001–009; DAR-M5 exit; cross-repository sequencing agreement.
 - Depends on: IMPL-DAR-001 through IMPL-DAR-009 and the adapter's final
   ADP-M2.1 six-profile mapping recheck against implemented exports/validators,
