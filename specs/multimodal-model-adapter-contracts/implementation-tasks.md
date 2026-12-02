@@ -2,8 +2,7 @@
 
 ## Status and approval gate
 
-- State: approved for execution (2026-12-01); IMPL-DAR-001–009 complete;
-  IMPL-DAR-010 in progress.
+- State: implementation complete (2026-12-01); IMPL-DAR-001–010 complete.
 - Mode: guided.
 - Authority: [approved specification](spec.md), [approved plan](plan.md),
   and completed [discovery/design tasks](tasks.md).
@@ -325,7 +324,7 @@ now explicitly varies each admission-affecting field.
 ## Approval and execution state
 
 The user approved the DAR and adapter implementation task lists on 2026-12-01.
-IMPL-DAR-001–009 are complete; IMPL-DAR-010 is in progress. Source changes and tests are authorized for the DAR
-milestones in this list. Adapter tasks remain gated on DAR-M2/M3/M4 and the
-immutable DAR-M5 package; ADP-M4 runtime qualification and external release
+IMPL-DAR-001–010 and DAR-M1–M5 are complete. The 0.3.0 wheel and digest are
+recorded under IMPL-DAR-010, and adapter consumption is tracked separately in
+the sibling ADP-M3.1 task. ADP-M4 runtime qualification and external release
 remain separately gated.
