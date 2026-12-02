@@ -178,10 +178,11 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
 - Follow-up race evidence (2026-12-02): a focused facade test signals
   cancellation immediately after atomic output promotion. The invocation
   returns its completed result and the committed handle remains readable;
-  cancellation before promotion still discards staged output. This establishes
-  post-commit cancellation as too late to reverse the completed publication.
-  Cancellation in the narrow interval after the final context check but before
-  promotion remains a cooperative race outside this test's guarantee.
+  another signals immediately before promotion, after the facade's final
+  context check, and has the same completed outcome. Cancellation observed by
+  the final context check still discards staged output. This defines the final
+  context check as the cancellation observation point and atomic promotion as
+  the publication commit; the three focused race/rollback tests pass.
 
 - Depends on: IMPL-DAR-005.
 - Trace: FR-008/010; AC-003/007/009.

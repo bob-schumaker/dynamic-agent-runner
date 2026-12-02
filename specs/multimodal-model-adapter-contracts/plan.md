@@ -199,6 +199,12 @@ revokes resolver and publisher capabilities, releases reservations, and clears
 DAR-owned temporary buffers. It cannot erase copies or reclaim memory owned by
 a trusted in-process runtime.
 
+The final context check immediately before publication is the last cooperative
+cancellation observation point. A cancellation detected there discards staged
+outputs. Once the synchronous publication attempt begins, an atomic promotion
+that succeeds wins a concurrent cancellation race and returns a completed
+result; the facade does not roll back already-published handles.
+
 Admission failures are rejected before dispatch. Adapter exceptions map to a
 redacted adapter-failure error; malformed results map to a redacted
 result-validation error; cancellation, deadline expiry, and cleanup failure
