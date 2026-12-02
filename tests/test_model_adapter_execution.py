@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 
@@ -821,6 +822,59 @@ def test_generation_facade_counts_immutable_parameters_in_input_limit() -> None:
             cancellation=_Cancellation(),
         ))
     assert calls == []
+
+
+def test_generation_facade_admits_exact_total_input_limit_and_rejects_one_byte_over() -> None:
+    descriptor, _ = _descriptor()
+    descriptor = replace(
+        descriptor,
+        profile=replace(
+            descriptor.profile,
+            variants=(replace(
+                descriptor.profile.variants[0],
+                input_modalities=frozenset({"text"}),
+            ),),
+        ),
+    )
+    calls = []
+
+    class Adapter:
+        def generate(self, request, *, context):
+            calls.append(request)
+            return ModelGenerationResult(identity=descriptor.identity, text="ok")
+
+    text = "x" * 10
+    request = ModelGenerationRequest(
+        identity=descriptor.identity,
+        input_parts=(ModelInputPart("p", "text", text=text),),
+        output_mode="text",
+    )
+    # DAR counts text, output mode, output format, and canonical parameters.
+    exact_limit = len(text.encode("utf-8")) + len(b"text") + len(b"{}")
+    binding = ModelAdapterBinding(descriptor=descriptor, adapter=Adapter())
+    facade = ModelAdapterExecutionFacade()
+
+    result = asyncio.run(facade.execute_generation(
+        binding, request,
+        issuer_id="host-a", invocation_id="exact-input-limit",
+        now=datetime(2026, 12, 1, tzinfo=UTC), cancellation=_Cancellation(),
+        effective_limits=ModelAdapterLimits(
+            max_input_bytes=exact_limit, max_input_parts=4,
+        ),
+    ))
+    assert result.text == "ok"
+    assert len(calls) == 1
+
+    with pytest.raises(ModelAdapterExecutionError, match="input byte limit"):
+        asyncio.run(facade.execute_generation(
+            binding, request,
+            issuer_id="host-a", invocation_id="one-byte-over-input-limit",
+            now=datetime(2026, 12, 1, tzinfo=UTC), cancellation=_Cancellation(),
+            effective_limits=ModelAdapterLimits(
+                max_input_bytes=exact_limit - 1, max_input_parts=4,
+            ),
+        ))
+    assert len(calls) == 1
 
 
 def test_generation_facade_publishes_only_validated_audio_results() -> None:
