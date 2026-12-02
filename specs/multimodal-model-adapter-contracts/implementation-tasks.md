@@ -183,6 +183,15 @@ Approval: the user approved this list on 2026-12-01. Begin with IMPL-DAR-001.
   the final context check still discards staged output. This defines the final
   context check as the cancellation observation point and atomic promotion as
   the publication commit; the three focused race/rollback tests pass.
+- Follow-up host-limit evidence (2026-12-02): found that façade admission and
+  final-result validation used intersected host limits, but scoped output
+  staging still used only profile limits. `create_publisher` now accepts the
+  effective limits and binds their intersection into the invocation publisher.
+  A regression proves host-provided audio byte/sample/duration bounds admit a
+  valid result and reject a sample overflow when the profile omits those
+  bounds. `PYTHONPATH=src poetry run pytest
+  tests/test_model_adapter_execution.py -q` — 41 passed; the full runner suite
+  — 3066 passed, 3 skipped, 7 deselected; Ruff and `git diff --check` pass.
 
 - Depends on: IMPL-DAR-005.
 - Trace: FR-008/010; AC-003/007/009.
