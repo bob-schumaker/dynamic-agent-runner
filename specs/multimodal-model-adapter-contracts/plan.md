@@ -98,7 +98,9 @@ counts, output tokens/bytes/audio samples or duration, decision question and
 option counts, and result bytes. It records runtime working-set and execution-
 time limits as host-enforced qualification declarations, separate from DAR
 receiver-enforced bounds. A missing DAR-enforceable bound denies admission for
-requests that require it; the host may only lower that bound. Host evidence
+requests that require it; the host effective limit supplies the bound when the
+profile leaves it unset and can only lower an explicit profile bound. If
+neither source provides a required bound, admission is denied. Host evidence
 must establish the declared runtime limits and cooperative cancellation/cleanup
 behavior before a profile is available.
 
