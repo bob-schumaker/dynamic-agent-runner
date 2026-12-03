@@ -2,6 +2,15 @@
 
 ## Decisions
 
+- 2026-12-02 — Move the runner's declared LiteLLM baseline to the latest
+  stable 1.112.x release (currently 1.112.1; `>=1.112.0,<1.113.0`) regardless
+  of the Codex transport feasibility outcome. Run the exact-artifact offline
+  probe against the resolved release. Keep the
+  existing direct-SDK Codex path unless that probe passes; a dependency
+  refresh is not authorization to cross the transport ownership boundary.
+- 2026-12-02 — The exact LiteLLM 1.112.1 offline transform probe failed the
+  renderer and identity-header gates. Keep the transport postponed and retain
+  the baseline update.
 - 2026-09-05 — Postpone this feature until LiteLLM offers an upstream-supported
   ChatGPT Responses path that satisfies DAR's injected-auth, identity-header,
   and renderer requirements. Retain the direct SDK transport meanwhile and

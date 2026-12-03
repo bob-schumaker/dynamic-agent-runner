@@ -10,8 +10,9 @@
 ## Readiness Checks
 
 - The spec has a narrow Slice L1 boundary.
-- LiteLLM is a declared runtime dependency (`^1.97.0`, resolved to 1.98.0) with
-  Python 3.14 support.
+- LiteLLM is a declared runtime dependency with Python 3.14 support. Initial
+  Slice L1 resolved 1.98.0; the runner baseline now resolves 1.112.1 under
+  `>=1.112.0,<1.113.0` (2026-12-02).
 - Slice L1 has no blocking `NEEDS CLARIFICATION` items.
 - ChatGPT/Codex-on-LiteLLM wrapper slices are implemented; global replacement
   remains deferred pending drift gates.

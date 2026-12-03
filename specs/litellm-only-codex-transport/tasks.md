@@ -3,33 +3,53 @@
 ## Metadata
 
 - Feature slug: `litellm-only-codex-transport`
-- Status: postponed pending LiteLLM upstream support
+- Status: Codex transport remains postponed pending the feasibility gate;
+  LiteLLM baseline refresh and probe are explicitly authorized.
 - Spec: `spec.md`
 - Plan: `plan.md`
 - Validation: `validation.md`
 
 ## Prerequisites
 
-All tasks are inactive until the specification's re-entry condition is met.
+Codex factory cutover tasks remain inactive until the specification's
+re-entry condition is met. T000A and T000 are authorized baseline/probe work
+and do not authorize changing the direct-SDK Codex route.
 
-- [ ] P1 Preserve unrelated working-tree changes before coding.
-- [ ] P2 Read the spec, plan, and task list before the first source edit. This
+- [x] P1 Preserve unrelated working-tree changes before coding.
+- [x] P2 Read the spec, plan, and task list before the first source edit. This
       task list does not authorize the live gate.
-- [ ] P3 Approve either a pinned conforming LiteLLM version/configuration or a
-      specification amendment. Do not ship a private upstream monkeypatch.
+- [x] P3 Owner approved the latest stable LiteLLM 1.112.x release as the runner
+      baseline and amended this task boundary: upgrade regardless of
+      feasibility outcome; keep the direct-SDK Codex route until the
+      exact-version offline probe passes. Do not ship a private upstream
+      monkeypatch.
 
 ## M0: Upstream feasibility gate
 
-- [ ] T000 [probe] Against the exact lockfile-resolved LiteLLM artifact, run an
+- [x] T000A [dependency] Move the runner's declared LiteLLM range to
+      `>=1.112.0,<1.113.0` and regenerate `poetry.lock` to resolve the latest
+      stable release in the 1.112 line (currently 1.112.1), regardless of the
+      Codex feasibility result. Preserve the direct-SDK Codex route; this
+      baseline refresh alone does not satisfy the transport re-entry gate.
+  - Spec: Transport Feasibility Gate
+  - Depends on: P1-P3
+  - Validation: lock resolves latest stable LiteLLM 1.112.x and declared
+    constraints agree.
+  - Evidence: record the dependency and lock artifact identity in
+    `validation.md`.
+
+- [x] T000 [probe] Against the exact latest-stable lockfile-resolved LiteLLM
+      artifact (currently 1.112.1), run an
       offline no-network probe that replaces its `Authenticator`, filesystem
       writes, session-ID creation, HTTP, and device-login seams with failures.
       Capture transform headers/body using distinct DAR token/account sentinels.
   - Spec: Transport Feasibility Gate, FR-3, FR-6
-  - Depends on: P1, P2
+  - Depends on: P1-P3, T000A
   - Validation: record version, package artifact identity, upstream
     class/method names, and result in `validation.md`.
-  - Evidence: current `1.98.0` is expected to block; a passing result is
-    required after P3 before source edits or factory tests.
+  - Evidence: record whether 1.112.1 honors DAR-owned auth and renderer
+    boundaries. A failure keeps all factory-cutover tasks inactive; it does
+    not reverse T000A or the approved runner baseline.
 
 ## M1: RED contract tests
 

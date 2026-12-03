@@ -51,11 +51,14 @@ DAR-owned catalog callable
 `_ResolvedDefaultOpenAIProvider` remains private in `openai_client.py`; do not
 introduce a second resolver type or move Codex auth to generic OAuth code.
 
-The installed LiteLLM `1.98.0` upstream transform is currently incompatible
-with this architecture: it unconditionally invokes its own ChatGPT
-authenticator, creates session/originator identity, and mutates instructions.
-The factory cutover cannot start until an approved conforming upstream
-version/configuration is pinned and proven at the transform boundary.
+The prior LiteLLM `1.98.0` upstream transform was incompatible with this
+architecture: it invoked its own ChatGPT authenticator, created
+session/originator identity, and mutated instructions. The owner has approved
+moving the runner baseline to the latest stable LiteLLM `1.112.x` release
+(currently `1.112.1`) regardless of the Codex
+feasibility result. The direct-SDK Codex route remains in place until the
+exact lockfile-resolved transform passes the offline gate; an unsuccessful
+probe does not roll back the general LiteLLM dependency update.
 
 The private catalog callable must use an injected HTTPS collaborator. It must
 send the resolved bearer token, optional account ID, and `client_version`; it
@@ -75,7 +78,7 @@ tool-loop transcript conversion. The adapter must no longer call
 
 ### M0: Prove LiteLLM transport feasibility
 
-- Dependencies: none
+- Dependencies: T000A baseline update
 - Deliverable: an offline, no-network probe against the exact lockfile-resolved
   LiteLLM artifact. It patches the upstream authenticator, filesystem writes,
   session-ID creation, HTTP, and device-login seams to fail and captures the
@@ -83,8 +86,9 @@ tool-loop transcript conversion. The adapter must no longer call
 - Exit criterion: a pinned upstream version/configuration proves that DAR input
   bypasses ambient auth, persistent/session identity, upstream instructions,
   and device login. Record version, artifact identity, classes/methods, and
-  result in `validation.md`. The current `1.98.0` result is known blocking
-  drift; do not rewire a factory.
+  result in `validation.md`. LiteLLM 1.112.1 was probed on 2026-12-02 and
+  failed this gate; do not rewire a factory unless a later exact artifact
+  passes.
 
 ### M1: Lock contracts with failing tests
 
