@@ -35,6 +35,7 @@ class AuthoredFileReceipt:
     relative_path: str
     content_hash: str
     byte_count: int
+    executable: bool = False
 
 
 class AuthoringOutputService:
@@ -104,20 +105,23 @@ class AuthoringOutputService:
         output_id: str,
         relative_path: str,
         content: str,
+        executable: bool = False,
         now: datetime,
     ) -> AuthoredFileReceipt:
         """Atomically replace one contained UTF-8 package file."""
 
         package_name = self._package_name(output_id, now=now)
         path = _relative_file_path(relative_path)
-        if not isinstance(content, str):
+        if not isinstance(content, str) or not isinstance(executable, bool):
             raise AuthoringOutputError("authoring output content is invalid")
+        if executable and (len(path.parts) < 2 or path.parts[0] != "tools"):
+            raise AuthoringOutputError("executable asset path is invalid")
         body = content.encode("utf-8")
         if len(body) > self._max_file_bytes:
             raise AuthoringOutputError("authoring output exceeds the byte limit")
         descriptor = _open_output_directory(self._output_root, package_name)
         try:
-            _write_relative_file(descriptor, path, body)
+            _write_relative_file(descriptor, path, body, executable=executable)
         except OSError as error:
             raise AuthoringOutputError("authoring output is unavailable") from error
         finally:
@@ -126,6 +130,7 @@ class AuthoringOutputService:
             relative_path=path.as_posix(),
             content_hash=hashlib.sha256(body).hexdigest(),
             byte_count=len(body),
+            executable=executable,
         )
 
     def consume_package_path(self, output_id: str, *, now: datetime) -> Path:
@@ -238,7 +243,11 @@ def _open_output_directory(output_root: Path, package_name: str) -> int:
 
 
 def _write_relative_file(
-    root_descriptor: int, relative_path: PurePosixPath, body: bytes
+    root_descriptor: int,
+    relative_path: PurePosixPath,
+    body: bytes,
+    *,
+    executable: bool,
 ) -> None:
     descriptor = os.dup(root_descriptor)
     try:
@@ -259,7 +268,7 @@ def _write_relative_file(
         temporary_descriptor = os.open(
             temporary,
             os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-            0o600,
+            0o700 if executable else 0o600,
             dir_fd=descriptor,
         )
         try:

@@ -1,6 +1,6 @@
 # Workflow Model Materials Tasks
 
-Status: implemented through M10. Runtime implementation was fake-only and
+Status: implemented through M11. Runtime implementation was fake-only and
 test-first until the separately authorized WMS3.3 MPS completion gate;
 completion evidence is recorded under each task.
 
@@ -281,3 +281,23 @@ gap, not authorization to restore a floorplan-named profile, recipe, or CLI.
     passed with 170 tests and `poetry run ruff check src tests scripts` passed.
     The later WMS3.3 gate reused this generic composition for exactly one
     separately authorized MPS completion.
+
+## M11 — Pattern-resolved construction sources
+
+Implementation is tracked by
+`specs/host-model-adapter-composition/tasks.md`; these rows keep the canonical
+lock and package-binding obligations visible in this feature's corpus.
+
+- [x] M11.1 [tests/implementation] Add strict model-material lock v3 sources
+  for host content-store objects while preserving v1/v2 canonical bytes.
+- [x] M11.2 [tests/implementation] Verify host-store identity and content
+  digests; local-source misses must not fall through to transport or scanning.
+- [x] M11.3 [implementation] Bind a resolved pattern lock into the constructed
+  package before manifest digest and package identity are finalized. Evidence:
+  `host-model-adapter-composition` T4.1 verifies pre-finalization lock writing
+  and inclusion of the lock and digest in finalized package identity.
+- [x] M11.4 [implementation] Route selected source files through verified
+  path-backed preparation so model weights are not loaded into a byte mapping.
+  Evidence: `host-model-adapter-composition` T4.2 verifies matching host-store
+  preparation and foreign-store refusal without fallback; focused preparation
+  and installed-wheel runner tests are recorded under T3.4/T4.3.

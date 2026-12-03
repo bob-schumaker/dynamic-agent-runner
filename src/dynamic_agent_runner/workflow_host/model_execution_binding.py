@@ -156,8 +156,8 @@ def _validate_execution_descriptor(
     descriptor: ExecutionDescriptor | None,
     validators: ExecutionDescriptorValidatorRegistry | None,
 ) -> tuple[str | None, str | None, str | None, str | None]:
-    if lock.format_version == 1:
-        if descriptor is not None or validators is not None:
+    if lock.execution_descriptor is None and lock.loader_profile_contract is not None:
+        if descriptor is not None:
             raise ModelExecutionBindingError("runner_unavailable")
         return None, None, None, None
     if descriptor is None or validators is None or lock.execution_descriptor is None:

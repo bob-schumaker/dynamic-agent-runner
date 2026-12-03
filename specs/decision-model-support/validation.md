@@ -1596,3 +1596,11 @@ An escalated rerun of both failing tests outside the workspace sandbox produced
 the same results. The platform test reports a `sandbox-exec` child timeout, and
 the M4.4 actor still reaches its harness timeout while bootstrapping its
 isolated `uv` environment. Escalation therefore does not remove this gate.
+
+## DMS-18/DMS-19 Full-Suite Closeout — 2026-11-29
+
+A later full DAR source-suite run recorded under
+`specs/host-model-adapter-composition/tasks.md` T4.3 passed 3,260 tests, with 4
+skipped and 7 deselected. This supersedes the earlier environment-bound full
+suite failure for DMS-18/DMS-19 closeout; the macOS sandbox and M4.4 failures
+above remain historical results. Both full-suite closeout tasks are complete.

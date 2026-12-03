@@ -50,9 +50,11 @@ than the full future surface described below:
   compatibility path.
 - Slice L1 must not move ChatGPT/Codex auth discovery into LiteLLM and must not
   require live LiteLLM gateway, ChatGPT OAuth, or provider calls.
-- LiteLLM is a required runtime dependency (`^1.97.0`; resolved to 1.98.0 for
-  this change). The temporary `dynamic_agent_runner.litellm` fallback is
-  retired. The separate checked-in OCI wheel cleanup remains follow-up work.
+- LiteLLM is a required runtime dependency. The initial Slice L1 implementation
+  used `^1.97.0` and resolved 1.98.0; the runner baseline was raised on
+  2026-12-02 to `>=1.112.0,<1.113.0` and resolves to 1.112.1. The temporary
+  `dynamic_agent_runner.litellm` fallback is retired. The separate checked-in
+  OCI wheel cleanup remains follow-up work.
 - ChatGPT/Codex-on-LiteLLM is a follow-up slice because current LiteLLM docs
   recommend the Responses endpoint for Codex models while the first direct SDK
   slice is intentionally Chat Completions-shaped.

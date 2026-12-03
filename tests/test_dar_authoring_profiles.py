@@ -9,11 +9,9 @@ import pytest
 
 
 from dynamic_agent_runner.workflow_host.profiles import (  # noqa: E402
-    FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
     InstallationIdentityProvider,
     LocalModelProfileControlPlane,
     LocalModelProfileError,
-    create_fastmail_triage_llama_cpp_adapter,
     create_hosted_openai_adapter,
     create_local_adapter,
 )
@@ -136,22 +134,65 @@ def test_control_plane_derives_prepared_transformers_profile_from_binding(
     assert profile.capabilities == frozenset({"text_generation", "multimodal_input"})
 
 
-def test_control_plane_creates_pinned_fastmail_llama_cpp_profile(
+def test_control_plane_derives_causal_transformers_profile_from_pattern_binding(
     tmp_path: Path,
 ) -> None:
+    binding = ModelExecutionBinding(
+        logical_model_id="new-causal-model",
+        runner_contract_id="transformers-generate-v1",
+        runner_contract_version="1",
+        loader_profile_contract_id="transformers-causal-lm-peft-v1",
+        loader_profile_contract_version="1",
+        material_lock_digest="a" * 64,
+        capability_requirements_digest="b" * 64,
+        runner_capability_id="model.execution.transformers-generate.v1",
+        runner_capability_version="1",
+        runner_capability_digest="c" * 64,
+    )
+
     profile = LocalModelProfileControlPlane(
         store=PrivateStateStore(tmp_path / "state")
-    ).create_fastmail_triage_llama_cpp()
+    ).create_prepared_transformers(
+        binding=binding,
+        profile_requirement="local-general-model",
+    )
 
-    adapter = create_fastmail_triage_llama_cpp_adapter(profile)
+    assert profile.model_id == binding.logical_model_id
+    assert profile.adapter_id == "dar-pattern:transformers-causal-lm-peft-v1"
+    assert profile.runner_id == "transformers-generate-v1"
+    assert profile.capabilities == frozenset({"text_generation"})
 
-    assert profile.adapter_id == FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID
-    assert profile.model_id == "Qwen/Qwen2.5-3B-Instruct-GGUF"
-    assert profile.execution_model_id == "fastmail-triage-qwen2.5-3b"
-    assert profile.base_url is None
-    assert adapter.execution_profile_adapter_id == profile.adapter_id
-    assert adapter.models == (profile.execution_model_id,)
-    assert adapter.resolved_model_id(profile.execution_model_id) == profile.model_id
+
+def test_control_plane_derives_generic_gguf_profile_from_pattern_binding(
+    tmp_path: Path,
+) -> None:
+    binding = ModelExecutionBinding(
+        logical_model_id="arbitrary-gguf-model",
+        runner_contract_id="llama-cpp-v1",
+        runner_contract_version="1",
+        loader_profile_contract_id="llama-cpp-single-gguf-v1",
+        loader_profile_contract_version="1",
+        material_lock_digest="a" * 64,
+        capability_requirements_digest="b" * 64,
+        runner_capability_id="model.execution.llama-cpp.v1",
+        runner_capability_version="1",
+        runner_capability_digest="c" * 64,
+    )
+
+    control_plane = LocalModelProfileControlPlane(
+        store=PrivateStateStore(tmp_path / "state")
+    )
+    profile = control_plane.create_prepared_transformers(
+        binding=binding,
+        profile_requirement="local-general-model",
+    )
+    loaded = control_plane.load(profile.profile_id)
+
+    assert profile.model_id == binding.logical_model_id
+    assert profile.adapter_id == "dar-pattern:llama-cpp-single-gguf-v1"
+    assert profile.runner_id == "llama-cpp-v1"
+    assert profile.capabilities == frozenset({"text_generation"})
+    assert loaded == profile
 
 
 def test_profile_digest_rejects_a_forged_hosted_endpoint(tmp_path: Path) -> None:

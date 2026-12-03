@@ -21,6 +21,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import time
 from threading import Event, Thread
@@ -62,6 +63,7 @@ from m4_4_clean_codex import (  # noqa: E402 - repository test corpus import.
     M44CleanCodexError,
     build_clean_codex_environment,
     create_marketplace,
+    prepare_dar_package_runtime,
     stage_dar_package,
 )
 from m4_4_deterministic import run_fixture_contract  # noqa: E402
@@ -835,6 +837,11 @@ def run_scenario(
         dir="/private/tmp", prefix="m44-clean-codex-"
     ) as temporary:
         root = Path(temporary)
+        runtime_executable = prepare_dar_package_runtime(
+            wheel=wheel,
+            destination=root / "dar-runtime",
+            environment=os.environ,
+        )
         author_workspace = root / "author-workspace"
         invocation_workspace = root / "invocation-workspace"
         scenario_codex_home = root / "codex-home"
@@ -910,12 +917,14 @@ def run_scenario(
                     "write-authored-package-file",
                     "finalize-authored-package",
                 ),
+                dar_package_executable=runtime_executable,
             )
             invocation_dar_bin = stage_dar_package(
                 wheel=wheel,
                 controller_socket=invocation_socket,
                 destination=root / "invocation-dar-bin",
                 allowed_commands=("invoke",),
+                dar_package_executable=runtime_executable,
             )
             material_receipt = host.issue_authoring_materials(
                 materials=_load_materials(materials), now=datetime.now(UTC)
@@ -930,6 +939,21 @@ def run_scenario(
             )
             installed = False
             try:
+                author_environment = build_clean_codex_environment(
+                    codex_home=scenario_codex_home,
+                    working_directory=author_workspace,
+                    wheel=wheel,
+                    state_root=state_root,
+                    template_root=root
+                    / "marketplace"
+                    / "plugins"
+                    / "agent-engineering",
+                    inherited={
+                        **os.environ,
+                        "PATH": f"{author_dar_bin}{os.pathsep}{os.environ.get('PATH', '')}",
+                    },
+                    runtime_site_packages=Path(sysconfig.get_paths()["purelib"]),
+                )
                 _install_plugin(
                     codex_executable, marketplace, management_environment, timeout
                 )
@@ -946,20 +970,7 @@ def run_scenario(
                         guardrails=_declared_guardrails(fixtures.fixture_ids),
                     ),
                     author_workspace,
-                    build_clean_codex_environment(
-                        codex_home=scenario_codex_home,
-                        working_directory=author_workspace,
-                        wheel=wheel,
-                        state_root=state_root,
-                        template_root=root
-                        / "marketplace"
-                        / "plugins"
-                        / "agent-engineering",
-                        inherited={
-                            **os.environ,
-                            "PATH": f"{author_dar_bin}{os.pathsep}{os.environ.get('PATH', '')}",
-                        },
-                    ),
+                    author_environment,
                     timeout,
                 )
                 _write_debug_transcript(package_name, "author", author_result.stdout)
@@ -1154,6 +1165,7 @@ def _pass_evidence(
                 **os.environ,
                 "PATH": f"{dar_bin}{os.pathsep}{os.environ.get('PATH', '')}",
             },
+            runtime_site_packages=Path(sysconfig.get_paths()["purelib"]),
         ),
         timeout,
     )

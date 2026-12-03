@@ -2,9 +2,11 @@
 
 ## Status
 
-Completed through M10. This plan unlocked capability-requirements C5. All
-implementation remained fake-only and test-first; WMS3.3 supplied the separate
-authorized MPS acceptance gate.
+Completed through M11. This plan unlocked capability-requirements C5. M11's
+pattern-resolved construction sources, package binding, and path-backed
+preparation are implemented under `host-model-adapter-composition` T1/T2/T4.
+All implementation remained fake-only and test-first; WMS3.3 supplied the
+separate authorized MPS acceptance gate.
 
 ## Goal
 
@@ -119,6 +121,20 @@ admission has accepted the exact capability requirements.
 3. Reuse this generic composition for the separately authorized WMS3.3 MPS
    completion without restoring a floorplan-named host, profile, recipe, or CLI
    path.
+
+### M11 — Pattern-resolved construction sources
+
+This extension is implemented with
+`specs/host-model-adapter-composition/plan.md` and its T1/T2/T4 tasks.
+
+1. Preserve canonical v1/v2 locks while adding v3 host-bound content-store
+   sources for explicitly selected local files.
+2. Resolve caller-listed local paths and Hub repositories during workflow
+   construction; Hub sources pin a commit and fetch only the selected closure.
+3. Bind the resulting lock into the generated package before package identity
+   is committed. Local locks remain bound to their construction host store.
+4. Materialize model files as verified paths for the loader; do not copy
+   multi-gigabyte model weights through byte-oriented admission values.
 
 ## Validation
 

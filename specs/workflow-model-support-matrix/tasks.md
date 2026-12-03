@@ -1,14 +1,15 @@
 # Workflow Model Support Matrix Tasks
 
-Status: WMS1--WMS5 are complete. WMS5 repaired the registered Fastmail probe
-identity, reconciled its profile-bound pinned MCP review and legacy registration,
-and recorded one redacted live read-only receipt.
+Status: The generic classifier/receipt contract and historical WMS1--WMS5 work
+are complete. Fastmail-specific fixtures and probe implementation moved to
+`dynamic-agent-examples`; current runtime receipts are in its validation corpus.
 
 ## Prerequisites
 
 - Spec: `spec.md`
 - Plan: `plan.md`
-- Existing inputs: `../model-interface-parity/`, `../fastmail-inbox-triage/`,
+- Existing inputs: `../model-interface-parity/`,
+  `../../dynamic-agent-examples/specs/fastmail-inbox-triage/`,
   `../workflow-embedding-index-artifacts/`, and model-material/capability
   contracts.
 
@@ -104,7 +105,7 @@ and recorded one redacted live read-only receipt.
     tests/test_workflow_model_support_matrix.py
     tests/test_dar_authoring_mcp_tools.py
     tests/test_dar_authoring_runner.py
-    tests/test_fastmail_triage_report.py -q`.
+    ../dynamic-agent-examples/tests/test_fastmail_triage_report.py -q`.
 
 - [x] WMS2.3 [tests, RED/GREEN] Define and execute the distinct synthetic
       `embedding-index-synthetic-mle6-v1` sealed-embedding profile against an
@@ -266,7 +267,8 @@ and recorded one redacted live read-only receipt.
   - Spec: FR-004, FR-005, NFR-001.
   - Depends on: WMS3.1.
   - Validation: `poetry run pytest tests/test_workflow_model_support_matrix.py -q`.
-  - Evidence (2026-09-13): `scripts/run_fastmail_support_probe.py` requires
+  - Evidence (2026-09-13): the examples-owned
+    `../dynamic-agent-examples/scripts/run_fastmail_support_probe.py` requires
     explicit environment opt-in, target, fixed live profile, authorization
     reference, exact support facts, and a package name matching the admitted
     material identity before it opens an already configured host. It invokes
@@ -386,10 +388,11 @@ and recorded one redacted live read-only receipt.
       Fastmail probe tests and prove that the probe admits only host-derived
       identity facts before opening a host or dispatching.
   - Spec: FR-004, FR-005, FR-011, AC-010.
-  - Files/components: `tests/test_fastmail_support_probe_script.py`,
-    `tests/test_fastmail_live_probe.py`,
-    `scripts/run_fastmail_support_probe.py`, and the existing saved-workflow
-    inspection and host-invocation seams.
+  - Files/components:
+    `../dynamic-agent-examples/tests/test_fastmail_support_probe_script.py`,
+    `../dynamic-agent-examples/tests/test_fastmail_live_probe.py`,
+    `../dynamic-agent-examples/scripts/run_fastmail_support_probe.py`, and the
+    existing saved-workflow inspection and host-invocation seams.
   - Depends on: WMS3.2.
   - RED: use a de-secreted fixture whose registered workflow ID is
     `fastmail-inbox-triage-qwen-v4` and sealed package ID is
@@ -404,9 +407,10 @@ and recorded one redacted live read-only receipt.
     authorization-reference gates and assert the redacted receipt never
     contains a state-root path, target value, credentials, mailbox content, or
     raw model/tool data.
-  - Validation: `poetry run pytest tests/test_fastmail_support_probe_script.py
-    tests/test_fastmail_live_probe.py -q` initially fails for the distinct
-    identity fixture.
+  - Validation: `poetry run pytest
+    ../dynamic-agent-examples/tests/test_fastmail_support_probe_script.py
+    ../dynamic-agent-examples/tests/test_fastmail_live_probe.py -q` initially
+    fails for the distinct identity fixture.
   - Evidence (2026-09-13): the new distinct-ID inspection tests failed first
     because the command exposed no `inspect_saved_workflow` seam and still
     required `--support-facts`. After WMS5.2, the focused command, live-probe,
@@ -416,8 +420,10 @@ and recorded one redacted live read-only receipt.
       `--package-name` interface with `--workflow-id` and derive all support
       identity from `inspect_saved_workflow` before host composition.
   - Spec: FR-004, FR-005, FR-011, AC-010.
-  - Files/components: `scripts/run_fastmail_support_probe.py`, its focused
-    tests, and only existing host inspection/invocation/receipt boundaries.
+  - Files/components:
+    `../dynamic-agent-examples/scripts/run_fastmail_support_probe.py`, its
+    focused tests, and only existing host inspection/invocation/receipt
+    boundaries.
   - Depends on: WMS5.1.
   - GREEN: remove the `--support-facts` argument and its parser. Resolve the
     explicit workflow ID once through the registered immutable state, then
@@ -429,9 +435,11 @@ and recorded one redacted live read-only receipt.
   - Boundary: retain one narrow operator command; do not add a probe registry,
     a new host configuration path, live Fastmail/OAuth/MCP calls in pytest, or
     a second model/package fixture.
-  - Validation: `poetry run pytest tests/test_fastmail_support_probe_script.py
-    tests/test_fastmail_live_probe.py tests/test_workflow_model_support_matrix.py
-    -q` and `poetry run ruff check scripts tests`.
+  - Validation: `poetry run pytest
+    ../dynamic-agent-examples/tests/test_fastmail_support_probe_script.py
+    ../dynamic-agent-examples/tests/test_fastmail_live_probe.py
+    tests/test_workflow_model_support_matrix.py -q` and
+    `poetry run ruff check scripts tests`.
   - Evidence (2026-09-13): the command now accepts `--workflow-id`, removes
     `--support-facts`, resolves registered identity before `LocalWorkflowHost.open`,
     and derives its material identity from the sealed model lock. The focused
@@ -529,6 +537,17 @@ and recorded one redacted live read-only receipt.
     `refresh-registration` initialized the pinned client successfully, made no
     model or Fastmail tool call, then failed closed because the prior reviewed
     surface snapshot belongs to the retired connection.
+  - Evidence (2026-11-29): a system-trusted TLS handshake succeeded, but the
+    current peer identity did not match the owner-local pin. No authenticated
+    MCP initialization or local attachment update has completed in this retry.
+    The fresh OAuth flow returned `authorization_required` without a loopback
+    callback.
+  - Evidence (2026-11-30): after explicit owner approval, authenticated
+    initialization succeeded using the system-trusted peer identity; only then
+    was the active host attachment updated with that identity and the fresh
+    profile-bound read-only connection. Normal configured tool discovery then
+    succeeded. No model load, registration refresh, or Fastmail tool dispatch
+    occurred.
 
 - [x] WMS5.7 [manual gate] Recreate the Fastmail MCP connection and OAuth
   authentication for the active configured host profile before completing WMS5.6.
@@ -553,6 +572,14 @@ and recorded one redacted live read-only receipt.
     after authenticated peer observation. No endpoint, scope, identifier,
     fingerprint, credential, browser URL, mailbox content, model, or Fastmail
     tool data was retained in repository evidence.
+  - Evidence (2026-11-30): a fresh same-profile connection and client
+    registration reached Fastmail's consent screen. Read access to email,
+    contacts, and calendars was selected; write, delete, and send permissions
+    remained off. Consent completed, and an authenticated MCP initialization
+    passed using the system-trusted peer identity. The owner-local host
+    attachment now uses that connection and pin; normal configured discovery
+    also succeeded. No endpoint, scope, identifier, fingerprint, credential,
+    browser URL, mailbox content, model, or Fastmail tool result was recorded.
 
 - [x] WMS5.8 [tests, implementation] Permit an explicit fresh reviewed MCP
       surface snapshot when refreshing a saved registration after connection
@@ -629,7 +656,6 @@ and recorded one redacted live read-only receipt.
     credential, endpoint, path, prompt, mailbox, or raw model/tool fields. The
     temporary receipt was verified and discarded after this durable redacted
     record; no second dispatch was performed.
-
   - Review disposition (2026-09-13): a reduced-independence sequential Council
     architecture triad required the static registered-identity and dynamic MCP
     surface checks to remain distinct. Ponytail retained the existing

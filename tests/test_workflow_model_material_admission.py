@@ -63,6 +63,19 @@ class _Transport:
         return self.content
 
 
+class _LocalStore:
+    def __init__(self, *, store_id: str = "e" * 32, content: bytes | None = SOURCE):
+        self.store_id = store_id
+        self.content = content
+        self.calls: list[tuple[str, str]] = []
+
+    def read(self, *, store_id: str, sha256_digest: str) -> bytes | None:
+        self.calls.append((store_id, sha256_digest))
+        if store_id != self.store_id:
+            return None
+        return self.content
+
+
 def _lock(*, output: bytes = OUTPUT):
     operation = {
         "capability_id": PREPARATION_ID,
@@ -95,6 +108,31 @@ def _lock(*, output: bytes = OUTPUT):
                 }
             ],
             "preparation": [operation],
+        }
+    )
+
+
+def _local_lock():
+    return parse_model_dependency_lock(
+        {
+            "format_version": 3,
+            "logical_model_id": "local-example-model",
+            "runner_contract": {"id": "llama-cpp-v1", "version": "1"},
+            "loader_profile_contract": {
+                "id": "llama-cpp-text-v1",
+                "version": "1",
+            },
+            "sources": [
+                {
+                    "role": "base_model",
+                    "group": "base",
+                    "source_type": "dar_content_store",
+                    "store_id": "e" * 32,
+                    "filename": "model.gguf",
+                    "sha256": sha256(SOURCE).hexdigest(),
+                }
+            ],
+            "preparation": [],
         }
     )
 
@@ -177,6 +215,53 @@ def test_admission_downloads_exact_sources_then_promotes_verified_preparation() 
     assert len(transport.calls) == 1
     assert calls == [(lock.preparation[0], {"base_f16": SOURCE})]
     assert cache.promotions == 2
+
+
+def test_admission_reads_local_source_from_matching_store_without_transport() -> None:
+    lock = _local_lock()
+    cache = _Cache()
+    transport = _Transport()
+    store = _LocalStore()
+
+    materials = ModelMaterialAdmission(
+        cache=cache,
+        transport=transport,
+        local_store=store,
+        providers=(),
+        selected_provider_ids=(),
+        revalidate_selected=lambda _ids: True,
+        policy=HostMaterialPolicy(allow_download=False, allow_preparation=False),
+    ).materialize(lock=lock, requirements=_requirements())
+
+    assert materials.artifacts == {"base_model": SOURCE}
+    assert store.calls == [("e" * 32, sha256(SOURCE).hexdigest())]
+    assert transport.calls == []
+    assert cache.promotions == 1
+
+
+@pytest.mark.parametrize(
+    ("store", "classification"),
+    (
+        (_LocalStore(store_id="f" * 32), "material_unavailable"),
+        (_LocalStore(content=None), "material_unavailable"),
+        (_LocalStore(content=b"tampered"), "material_integrity_failed"),
+    ),
+)
+def test_admission_never_fetches_or_substitutes_a_local_source(
+    store: _LocalStore, classification: str
+) -> None:
+    transport = _Transport()
+    with pytest.raises(ModelMaterialAdmissionError, match=classification):
+        ModelMaterialAdmission(
+            cache=_Cache(),
+            transport=transport,
+            local_store=store,
+            providers=(),
+            selected_provider_ids=(),
+            revalidate_selected=lambda _ids: True,
+            policy=HostMaterialPolicy(allow_download=True, allow_preparation=True),
+        ).materialize(lock=_local_lock(), requirements=_requirements())
+    assert transport.calls == []
 
 
 def test_admission_rejects_unavailable_or_mismatched_provider_before_side_effects() -> (

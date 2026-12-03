@@ -269,15 +269,17 @@ def test_authoring_commands_use_only_opaque_host_resources(
 
         def write_authored_package_file(self, **kwargs: object) -> object:
             assert kwargs["output_id"] == "output-1"
-            assert kwargs["relative_path"] == "agent-design.md"
-            assert kwargs["content"] == "# Design\n"
+            assert kwargs["relative_path"] == "tools/normalize_report"
+            assert kwargs["content"] == "#!/usr/bin/env python3\n"
+            assert kwargs["executable"] is True
             return type(
                 "Written",
                 (),
                 {
                     "byte_count": 9,
                     "content_hash": "a" * 64,
-                    "relative_path": "agent-design.md",
+                    "executable": True,
+                    "relative_path": "tools/normalize_report",
                 },
             )()
 
@@ -326,20 +328,25 @@ def test_authoring_commands_use_only_opaque_host_resources(
         ]
         == "output-1"
     )
-    assert (
-        run(
-            [
-                "write-authored-package-file",
-                "--authoring-output-id",
-                "output-1",
-                "--relative-path",
-                "agent-design.md",
-                "--content-stdin",
-            ],
-            "# Design\n",
-        )["content_hash"]
-        == "a" * 64
-    )
+    assert run(
+        [
+            "write-authored-package-file",
+            "--authoring-output-id",
+            "output-1",
+            "--relative-path",
+            "tools/normalize_report",
+            "--content-stdin",
+            "--executable",
+        ],
+        "#!/usr/bin/env python3\n",
+    ) == {
+        "byte_count": 9,
+        "content_hash": "a" * 64,
+        "executable": True,
+        "format_version": 1,
+        "relative_path": "tools/normalize_report",
+        "status": "written",
+    }
     assert run(
         [
             "finalize-authored-package",
@@ -951,7 +958,7 @@ def test_invoke_dry_run_returns_a_resolved_registration_receipt(
     assert stderr.getvalue() == ""
 
 
-def test_invoke_passes_a_floorplan_image_to_saved_host_composition(
+def test_invoke_passes_workspace_files_to_saved_host_composition(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class Host:
@@ -961,7 +968,7 @@ def test_invoke_passes_a_floorplan_image_to_saved_host_composition(
             workspace_files: tuple[Path, ...],
             **_kwargs: object,
         ) -> object:
-            assert workspace_files == (Path("/private/input/floorplan.png"),)
+            assert workspace_files == (Path("/private/input/image.png"),)
             return type(
                 "Result",
                 (),
@@ -981,12 +988,12 @@ def test_invoke_passes_a_floorplan_image_to_saved_host_composition(
             [
                 "invoke",
                 "--package-name",
-                "floorplan-from-image",
+                "image-workflow",
                 "--prompt-stdin",
                 "--workspace-file",
-                "/private/input/floorplan.png",
+                "/private/input/image.png",
             ],
-            stdin=StringIO("Turn this image into a floorplan."),
+            stdin=StringIO("Describe this image."),
             stdout=stdout,
             stderr=stderr,
         )

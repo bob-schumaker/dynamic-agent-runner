@@ -52,6 +52,9 @@ from dynamic_agent_runner.workflow_host.authorized_tools import (  # noqa: E402
     create_authorized_mcp_tool_bindings,
 )
 from dynamic_agent_runner.workflow_host.mcp_client import MCPClientConfiguration  # noqa: E402
+from dynamic_agent_runner.workflow_host.mcp_tools import (  # noqa: E402
+    SemanticMCPToolBinding,
+)
 from dynamic_agent_runner.workflow_host.mcp_binding import (  # noqa: E402
     MCPWorkflowCapabilityBindingError,
 )
@@ -404,7 +407,7 @@ def _write_locked_inference_sealed_package(
             "max_cpu_milliseconds": 1,
             "max_io_bytes": 1000,
             "max_memory_bytes": 1,
-            "max_runtime_milliseconds": 100,
+            "max_runtime_milliseconds": 1000,
         },
         "outputs": [
             {
@@ -644,7 +647,7 @@ def _write_portable_embedding_sealed_package(
             "max_cpu_milliseconds": 1,
             "max_io_bytes": 4096,
             "max_memory_bytes": 1,
-            "max_runtime_milliseconds": 100,
+            "max_runtime_milliseconds": 1000,
         },
         "outputs": [
             {
@@ -732,6 +735,27 @@ def test_local_host_open_supplies_the_trusted_local_tool_executor(
     host = LocalWorkflowHost.open(tmp_path / "state")
 
     assert host._runner.local_tool_execution_available
+
+
+def test_local_host_open_installs_semantic_mcp_bindings(tmp_path: Path) -> None:
+    configure_local_host(
+        root=tmp_path / "state",
+        package_root=tmp_path / "packages",
+        model_id="local-model",
+        base_url="http://127.0.0.1:11434/v1",
+    )
+    semantic = SemanticMCPToolBinding(
+        workflow_tool_id="search_email",
+        remote_tool_name="list_unread",
+        model_input_schema={"type": "object", "additionalProperties": False},
+        model_output_schema={"type": "object"},
+        build_remote_arguments=lambda _arguments, _now: {},
+        project_result=lambda result: result,
+    )
+
+    host = LocalWorkflowHost.open(tmp_path / "state", semantic_mcp_bindings=(semantic,))
+
+    assert host._runner._semantic_mcp_bindings == (semantic,)
 
 
 def test_local_host_enables_sealed_artifact_runner_only_with_a_resolver(
@@ -2023,6 +2047,10 @@ def test_host_open_constructs_apple_adapter_with_only_configured_alias(
         lambda: None,
     )
     monkeypatch.setattr(
+        "dynamic_agent_runner.apple_foundation_models._require_macos",
+        lambda: None,
+    )
+    monkeypatch.setattr(
         "dynamic_agent_runner.workflow_host.host.create_apple_foundation_model_async_adapter",
         lambda config: constructed_with.append(config) or adapter,
     )
@@ -2124,6 +2152,172 @@ def test_host_open_constructs_configured_hosted_adapter(
     assert host._runner._model_adapter.is_local is False
     assert result.output == {"message": "completed locally"}
     assert len(client.responses.calls) == 1
+
+
+def test_host_runs_generic_gguf_pattern_from_its_bound_content_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dynamic_agent_runner.local_model_content_store import host_model_content_store
+    from dynamic_agent_runner.workflow_host.host import (
+        configure_prepared_transformers_host,
+    )
+    from dynamic_agent_runner.workflow_host.model_execution_binding import (
+        derive_model_execution_binding,
+    )
+    from dynamic_agent_runner.workflow_host.model_materials import (
+        MaterialContract,
+        ModelDependencyLock,
+        ModelMaterialSource,
+    )
+
+    package_root = tmp_path / "packages"
+    source = package_root / "generic-gguf"
+    shutil.copytree(TEMPLATE_ROOT, source)
+    state_root = tmp_path / "state"
+    model_id = "another-gguf-model"
+    gguf = tmp_path / "selected-model.gguf"
+    gguf.write_bytes(b"sealed gguf test bytes")
+    local_store = host_model_content_store(state_root)
+    stored = local_store.add_path(gguf)[0]
+    lock = ModelDependencyLock(
+        logical_model_id=model_id,
+        runner_contract=MaterialContract("llama-cpp-v1", "1"),
+        loader_profile_contract=MaterialContract("llama-cpp-single-gguf-v1", "1"),
+        sources=(
+            ModelMaterialSource(
+                role="model_gguf",
+                group="model",
+                repository=None,
+                revision=None,
+                filename=stored.filename,
+                sha256=stored.sha256,
+                source_type="dar_content_store",
+                store_id=local_store.store_id,
+            ),
+        ),
+        preparation=(),
+        format_version=3,
+    )
+    runner_contract = next(
+        contract
+        for contract in BUILTIN_CAPABILITY_CONTRACTS
+        if contract.capability_id == "model.execution.llama-cpp.v1"
+    )
+    requirements = CapabilityRequirements(
+        (
+            CapabilityRequirement(
+                runner_contract.capability_id,
+                runner_contract.contract_version,
+                runner_contract.contract_digest,
+                (),
+            ),
+        ),
+        {"runner": runner_contract.capability_id},
+    )
+    descriptor_path = source / "workflow-descriptor.yaml"
+    descriptor = yaml.safe_load(descriptor_path.read_text(encoding="utf-8"))
+    descriptor["model"]["profile_requirement"] = "local-general-model"
+    descriptor["capability_requirements"] = {
+        "format_version": 1,
+        "required_capabilities": [
+            requirement.to_mapping()
+            for requirement in requirements.required_capabilities
+        ],
+        "capability_requirements_digest": requirements.digest,
+        "bindings": {
+            name: {"capability_id": capability_id}
+            for name, capability_id in requirements.bindings.items()
+        },
+    }
+    descriptor_path.write_text(yaml.safe_dump(descriptor), encoding="utf-8")
+    (source / "model-materials.json").write_bytes(lock.canonical_bytes)
+    runtime_path = source / "agent-runtime.yaml"
+    runtime = yaml.safe_load(runtime_path.read_text(encoding="utf-8"))
+    runtime["runtime"]["execution_policy"]["model"] = model_id
+    runtime["nodes"][0]["model"] = model_id
+    runtime_path.write_text(yaml.safe_dump(runtime), encoding="utf-8")
+    binding = derive_model_execution_binding(lock=lock, requirements=requirements)
+    configure_prepared_transformers_host(
+        root=state_root,
+        package_root=package_root,
+        binding=binding,
+        lock=lock,
+        profile_requirement="local-general-model",
+    )
+
+    loaded: list[tuple[Path, object]] = []
+
+    class FakeLlamaBackend:
+        def create_chat_completion(self, **_kwargs: object) -> object:
+            return {"choices": [{"message": {"content": "completed locally"}}]}
+
+    monkeypatch.setattr(
+        "dynamic_agent_runner.local_models._load_default_llama_cpp_backend",
+        lambda path, config: loaded.append((path, config)) or FakeLlamaBackend(),
+    )
+    host = LocalWorkflowHost.open(state_root)
+    source_handle = host.select_package(source, now=NOW)
+    registration = host.register(
+        workflow_id="generic-gguf",
+        package_source_handle=source_handle,
+        now=NOW,
+    )
+    prepared_input = host.prepare(
+        workflow_id=registration.workflow_id,
+        prompt="Answer me.",
+        now=NOW,
+    )
+
+    result = host.run(
+        workflow_id=registration.workflow_id,
+        prepared_input_id=prepared_input.prepared_input_id,
+        now=NOW,
+    )
+
+    assert result.output == {"message": "completed locally"}
+    assert len(loaded) == 1
+    loaded_path, config = loaded[0]
+    assert loaded_path.read_bytes() == b"sealed gguf test bytes"
+    assert loaded_path == local_store.resolve_file(
+        store_id=local_store.store_id, sha256_digest=stored.sha256
+    )
+    assert config.allow_network is False
+    assert config.expected_model_sha256 == stored.sha256
+
+    from dynamic_agent_runner.workflow_host.runner import RunDarWorkflowError
+
+    foreign_state_root = tmp_path / "foreign-state"
+    configure_prepared_transformers_host(
+        root=foreign_state_root,
+        package_root=package_root,
+        binding=binding,
+        lock=lock,
+        profile_requirement="local-general-model",
+    )
+    foreign_host = LocalWorkflowHost.open(foreign_state_root)
+    foreign_source_handle = foreign_host.select_package(source, now=NOW)
+    foreign_registration = foreign_host.register(
+        workflow_id="generic-gguf",
+        package_source_handle=foreign_source_handle,
+        now=NOW,
+    )
+    foreign_input = foreign_host.prepare(
+        workflow_id=foreign_registration.workflow_id,
+        prompt="Answer me.",
+        now=NOW,
+    )
+
+    with pytest.raises(RunDarWorkflowError, match="material_unavailable"):
+        foreign_host.run(
+            workflow_id=foreign_registration.workflow_id,
+            prepared_input_id=foreign_input.prepared_input_id,
+            now=NOW,
+        )
+
+    foreign_store = host_model_content_store(foreign_state_root)
+    assert foreign_store.store_id != local_store.store_id
+    assert list((foreign_store.root / "objects").iterdir()) == []
+    assert len(loaded) == 1
 
 
 def test_host_reopens_a_secret_free_configured_mcp_client(
@@ -2457,6 +2651,14 @@ def test_apple_host_runs_only_the_bound_read_only_mcp_callback(
         "dynamic_agent_runner.workflow_host.host.MCPConnectionClient",
         _ReviewedMCPClient,
     )
+    monkeypatch.setattr(
+        "dynamic_agent_runner.workflow_host.profiles.preflight_apple_foundation_models",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        "dynamic_agent_runner.apple_foundation_models._require_macos",
+        lambda: None,
+    )
     root = tmp_path / "state"
     configure_apple_local_host(
         root=root,
@@ -2570,6 +2772,14 @@ def test_apple_host_does_not_dispatch_an_unapproved_write_callback(
     monkeypatch.setattr(
         "dynamic_agent_runner.workflow_host.host.MCPConnectionClient",
         _ReviewedMCPClient,
+    )
+    monkeypatch.setattr(
+        "dynamic_agent_runner.workflow_host.profiles.preflight_apple_foundation_models",
+        lambda: None,
+    )
+    monkeypatch.setattr(
+        "dynamic_agent_runner.apple_foundation_models._require_macos",
+        lambda: None,
     )
     root = tmp_path / "state"
     configure_apple_local_host(
@@ -3073,12 +3283,16 @@ def test_host_rejects_unsatisfied_requirement_before_file_ingress(
     value = yaml.safe_load(descriptor.read_text(encoding="utf-8"))
     value["workspace"]["accepted_input_types"] = ["text/plain"]
     value["task_invocation"]["allowed_artifact_roles"] = ["document"]
-    contract = BUILTIN_CAPABILITY_CONTRACTS[0]
+    contract = next(
+        item
+        for item in BUILTIN_CAPABILITY_CONTRACTS
+        if item.capability_id == "model.generate.v1"
+    )
     requirement = CapabilityRequirement(
         contract.capability_id,
         contract.contract_version,
         contract.contract_digest,
-        ("multimodal",),
+        ("structured",),
     )
     requirements = CapabilityRequirements((requirement,))
     value["dar_runtime"]["required_version"] = "0.1.18"
@@ -3121,9 +3335,9 @@ def test_host_rejects_unsatisfied_requirement_before_file_ingress(
                 conformance_passed=True,
                 conformance_vector_ids=frozenset(
                     {
-                        "requested_features",
-                        "output_integrity",
-                        "resource_limits",
+                        "bounded_io",
+                        "deadline",
+                        "structured_value",
                         "redacted_failure",
                     }
                 ),

@@ -1,17 +1,20 @@
 # Workflow Model Support Matrix Validation
 
-Status: WMS1--WMS5 is complete. Deterministic profile coverage is recorded for
-Fastmail, embedding, floorplan, structured output, stateful context, and
-tool-pack composition. One floorplan MPS receipt and one redacted Fastmail
-read-only receipt are recorded. Three package-bound MLX embedding competency
-rows are recorded.
+Status: The generic classifier and receipt contract are complete. Fastmail
+fixtures, probe implementation, and accepted receipt details are now
+maintained in the examples-owned triage corpus. Three package-bound MLX
+embedding competency rows and one floorplan MPS receipt remain recorded here.
+The Fastmail fixture, probe, report parser, and dedicated tests formerly used
+by WMS were removed from DAR under T014b. The generic classifier remains
+covered by `tests/test_workflow_model_support_matrix.py`; current Fastmail
+tests and receipts are linked in the examples-owned corpus below.
 
 ## Commands Run
 
 | Command | Result | Notes |
 | --- | --- | --- |
 | WMS5 readiness review | pass | Council and Ponytail reconciled the distinct workflow/package identities, corrected the focused test targets, and separated static inspection from the host's dynamic MCP-surface revalidation. |
-| WMS5.1--WMS5.2 focused regression | pass: 24 | `tests/test_fastmail_support_probe_script.py`, `tests/test_fastmail_live_probe.py`, and `tests/test_workflow_model_support_matrix.py` passed; script and focused tests passed Ruff. |
+| WMS5.1--WMS5.2 focused regression | pass: 24 | `../dynamic-agent-examples/tests/test_fastmail_support_probe_script.py`, `../dynamic-agent-examples/tests/test_fastmail_live_probe.py`, and `tests/test_workflow_model_support_matrix.py` passed; script and focused tests passed Ruff. |
 | WMS5.2 owner-local inspection | historical blocked result | The read-only check detected policy-digest drift while package/revision and MCP binding remained present. It made no host, model, MCP, or mailbox call. WMS5.5 later provided the bounded refresh and WMS5.4 reconciled the same package/revision before the live gate. |
 | WMS5.4--WMS5.9 reconciliation and live gate | pass | The explicit same-identity refresh, reviewed-surface revalidation, and legacy-owner claim retained fail-closed behavior. One separately authorized read-only Fastmail probe then produced the fixed redacted receipt with one dispatch. |
 | WMS1 readiness review | pass | Closed classifier identity, reason-code, precedence, receipt-binding, and no-side-effect boundaries are specified; Council and Ponytail reviews require no further scope. |
@@ -19,6 +22,7 @@ rows are recorded.
 | WMS2 readiness baseline | pass: 454 | Focused Fastmail, embedding, model-interface, session/overflow, web/workspace/subagent, authorization, and matrix suites passed. |
 | WMS2 floorplan fixture baseline | pass: 4 | Passed outside the nested Codex sandbox because the existing deterministic fixture invokes macOS `sandbox-exec`; no MPS or model run occurred. |
 | `poetry run pytest tests/test_workflow_model_support_matrix.py -q` | pass: 9 | Canonical Unicode profile digest, all four terminal statuses, all closed blocked reasons, and non-transferable pure receipt binding. |
+| T014b generic classifier regression | pass: 14 | Fastmail-specific tests and fixtures have moved to examples; DAR retains only generic profile, material, classifier, and receipt behavior. |
 | `poetry run pytest -q` | pass: 2,502; skipped: 1; deselected: 7 | Full regression after WMS1 implementation. |
 | `poetry run ruff check src tests` | pass | Full source and test lint after WMS1 implementation. |
 | MLE6 package-bound row | pass | `tests/test_mlx_gte_tiny_mle6_matrix.py` validates exact package/material/descriptor/capability/receipt binding and rejects changed package or material identity. |
@@ -36,7 +40,7 @@ rows are recorded.
 | --- | --- | --- | --- |
 | AC-001 | FR-001, FR-002 | WMS1.1--WMS1.2 classifier tests | pass: missing adapter capability is `not_applicable` before other facts |
 | AC-002 | FR-001, FR-002 | WMS1.1--WMS1.2 and WMS2.3 fixture-derived classifier plus injected-provider execution | pass: controlled MLE6 provider dispatches once for the exact sealed synthetic cell; missing ABI/material and different package rows are zero-dispatch. |
-| AC-003 | FR-003 | WMS2.1--WMS2.2 synthetic fixture | pass: controlled de-identified Fastmail fixture produces the bounded triage report through exactly one read-only dispatch with no MCP, OAuth, network, or mailbox access. |
+| AC-003 | FR-003 | WMS2.1--WMS2.2 consumer fixture | pass: Fastmail's controlled fixture and one-dispatch behavior are tested in the examples-owned suite; DAR no longer carries task-specific fixture code. |
 | AC-004 | FR-004, FR-005 | WMS3.1--WMS3.2 fake authorization tests; WMS5.3 authorized receipt | pass: missing authorization, unavailable support, and stale identity refuse before opening or dispatch; admitted fake evidence is redacted. One separately authorized live read-only receipt is recorded. |
 | AC-005 | FR-006 | WMS1.3 binding tests | pass: profile, adapter, material, test-mode, status, and reason changes reject |
 | AC-006 | FR-008, FR-009 | WMS2.4 and WMS3.3 floorplan profiles | pass: explicit MPS gate completed one exact descriptor/material/profile cell; model JSON was admitted, SVG rendered/validated, and the worker reap was confirmed before the redacted receipt. |
@@ -70,6 +74,11 @@ absolute error against its locked fixture (threshold `0.005`). Future receipts
 must contain only the fields specified by FR-005.
 
 ## Residual Risks
+
+Fastmail-specific support fixtures and the manual probe moved to
+`dynamic-agent-examples` after T013. Their old WMS test and gate results below
+are historical. Current Fastmail offline tests and v5/v6 acceptance receipts
+are in `../../dynamic-agent-examples/specs/fastmail-inbox-triage/validation.md`.
 
 - Exact support remains host-, adapter-, provider-, and material-lock-dependent.
   The initial profile inventory was discovered during WMS1.1 rather than guessed

@@ -316,7 +316,7 @@ should not introduce a built-in external evaluation provider.
 
 - [x] Missing required input guardrail adapter fails before execution.
 - [x] Input guardrail abort prevents model/tool execution.
-- [ ] Tool-input guardrail rejection prevents callable invocation.
+- [x] Tool-input guardrail rejection prevents callable invocation.
 - [ ] Tool-output guardrail rejection prevents model-visible leakage.
 - [ ] Output guardrail composes with output-contract validation.
 - [ ] Multiple guardrails compose deterministically.

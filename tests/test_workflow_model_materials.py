@@ -55,6 +55,27 @@ def _v2_lock(
     }
 
 
+def _v3_lock(*, source: dict[str, str] | None = None):
+    return {
+        "format_version": 3,
+        "logical_model_id": "local-model",
+        "runner_contract": {"id": "llama-cpp-v1", "version": "1"},
+        "loader_profile_contract": {"id": "llama-cpp-text-v1", "version": "1"},
+        "sources": [
+            source
+            or {
+                "role": "base_model",
+                "group": "base",
+                "source_type": "dar_content_store",
+                "store_id": "d" * 32,
+                "filename": "model.gguf",
+                "sha256": "b" * 64,
+            }
+        ],
+        "preparation": [],
+    }
+
+
 def test_model_material_lock_has_canonical_bytes_and_digest() -> None:
     lock = parse_model_dependency_lock(_lock())
 
@@ -105,6 +126,48 @@ def test_v2_model_material_lock_rejects_v1_profile_mixing() -> None:
 
     with pytest.raises(ModelMaterialsError):
         parse_model_dependency_lock(value)
+
+
+def test_v3_local_material_lock_is_path_free_and_canonical() -> None:
+    lock = parse_model_dependency_lock(_v3_lock())
+
+    assert lock.format_version == 3
+    assert lock.execution_descriptor is None
+    assert lock.loader_profile_contract is not None
+    assert lock.sources[0].source_type == "dar_content_store"
+    assert lock.sources[0].store_id == "d" * 32
+    assert lock.sources[0].repository is None
+    assert lock.sources[0].revision is None
+    assert lock.canonical_bytes == (
+        b'{"format_version":3,"loader_profile_contract":{"id":"llama-cpp-text-v1",'
+        b'"version":"1"},"logical_model_id":"local-model","preparation":[],"'
+        b'runner_contract":{"id":"llama-cpp-v1","version":"1"},"sources":[{"'
+        b'filename":"model.gguf","group":"base","role":"base_model","sha256":"'
+        + b"b" * 64
+        + b'","source_type":"dar_content_store","store_id":"'
+        + b"d" * 32
+        + b'"}]}'
+    )
+    assert b"/Users/" not in lock.canonical_bytes
+
+
+@pytest.mark.parametrize(
+    "changes",
+    (
+        {"filename": "../outside.gguf"},
+        {"filename": "/absolute/model.gguf"},
+        {"filename": "folder\\\\model.gguf"},
+        {"store_id": "bad"},
+        {"extra": "value"},
+        {"repository": "org/model"},
+    ),
+)
+def test_v3_local_source_rejects_unsafe_or_unknown_fields(changes) -> None:
+    source = _v3_lock()["sources"][0]
+    source.update(changes)
+
+    with pytest.raises(ModelMaterialsError):
+        parse_model_dependency_lock(_v3_lock(source=source))
 
 
 @pytest.mark.parametrize(

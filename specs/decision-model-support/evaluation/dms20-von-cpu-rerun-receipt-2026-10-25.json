@@ -1,0 +1,51 @@
+{
+  "approval_path": "specs/decision-model-support/evaluation/dms20-von-cpu-rerun-approval-2026-10-25.json",
+  "approval_sha256": "a97cddd407b130bebb69ef59468bcf50e1e47075e52bdfec84bda8ee2a1c10e7",
+  "candidate_id": "von-1.2.0-cpu",
+  "canonical_macro_accuracy": 0.6926313628899835,
+  "choice_flips": 0,
+  "cold_load_ms": 16212.527292082086,
+  "corpus_manifest_sha256": "de2a00505e956a053a7e893e473410b8686a5da0335fc11e980e862e63c6042e",
+  "device": "cpu",
+  "evaluation_path": "specs/decision-model-support/evaluation/dms20-von-cpu-rerun-2026-10-25/evaluation.json",
+  "evaluation_sha256": "5a903237cf8792473388ce6a1d2ff9468aa525545f436a986ef0fffc4cbc0e98",
+  "failures": 0,
+  "gold_label_sha256": "cc303cd2249030cde24814cf8790bd16736e1cc6c2bf22f8add5ae027bfff9ec",
+  "inference_disposition": "Fresh inference over the frozen DMS-20 normalized inputs in canonical and reversed option order; no previous predictions were read or reused.",
+  "matrix_path": "specs/decision-model-support/evaluation/dms20-von-cpu-rerun-matrix-2026-10-25.json",
+  "matrix_sha256": "37f8e10f33d615ac3a4c868e2c5bc89f16cf457e4edb0f6428f5af19dd37fa20",
+  "mean_per_decision_latency_ms": 118.4281207148288,
+  "measurements_path": "specs/decision-model-support/evaluation/dms20-von-cpu-rerun-2026-10-25/measurements.json",
+  "measurements_sha256": "ab7ed953dce1c862ee392b553a4a57efdad086fa1d8488adc91a7e65af2b7ee1",
+  "median_per_decision_latency_ms": 111.00729182362556,
+  "model": {
+    "id": "wfzyx/von",
+    "revision": "5df8185a4f2327ad0a7cd117cc4f701ac557b9ae"
+  },
+  "normalized_input_sha256": "1db045914bcbc93bc4fe8bfca6e4e5e1eda505e5e258bb8ea923d99a19054148",
+  "peak_rss_bytes": 3628253184,
+  "precision": "fp32",
+  "prediction_count": 1368,
+  "predictions_match_prior_dms20_rescore_artifact": true,
+  "predictions_path": "specs/decision-model-support/evaluation/dms20-von-cpu-rerun-2026-10-25/predictions.jsonl",
+  "predictions_sha256": "936f8151e4c719ed2f67903088fc689d9db3239a420d878ea6c82d38b1033569",
+  "preflight_path": "specs/decision-model-support/evaluation/dms20-von-cpu-rerun-preflight-2026-10-25.json",
+  "preflight_sha256": "f092e303d789a3fc92207c5e5d50873c0960b991d607232a7a208f6f07f2b26d",
+  "reversed_macro_accuracy": 0.6926313628899835,
+  "run_status": "completed",
+  "runtime": {
+    "lock_filename": "uv.lock",
+    "lock_sha256": "acaaa8abfcd3bc18eff1557fe2c73be73c00899eed5b1145de1b30518acf1f41",
+    "packages": {
+      "accelerate": "1.15.0",
+      "huggingface-hub": "1.32.0",
+      "torch": "2.14.0",
+      "transformers": "5.17.0"
+    },
+    "python_version": "3.14.7"
+  },
+  "source": {
+    "id": "wfzyx/von",
+    "revision": "fb6e7a937e4fc6b6e72b2ce5035edd56bc370e54"
+  }
+}

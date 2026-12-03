@@ -1,0 +1,46 @@
+{
+  "candidate_id": "jev-style-2b-v3-mlx-8bit",
+  "cold_load_ms": 4049.8975419905037,
+  "corpus_manifest_sha256": "de2a00505e956a053a7e893e473410b8686a5da0335fc11e980e862e63c6042e",
+  "elapsed_inference_ms": 166335.60141711496,
+  "failed_outputs": 0,
+  "host_platform": "macOS-26.7.1-arm64-arm-64bit-Mach-O",
+  "item_count": 684,
+  "matrix_sha256": "8488da041c31cc941ffa6784770e398aa53ad885e12c688db16d10a6098aca74",
+  "max_normalized_content_tokens": 366,
+  "max_rendered_prompt_tokens": 404,
+  "mean_prediction_latency_ms": 121.56099533612502,
+  "mlx_active_memory_bytes": 2023073418,
+  "mlx_peak_memory_bytes": 2649991202,
+  "model": {
+    "id": "chaoliangUNSW/Jev-Style-2B-Decision-v3-MLX",
+    "revision": "b86e4cbc6f420f5d7d1691299d62db272934ebf4"
+  },
+  "oversize_outputs": 0,
+  "peak_rss_bytes": 2458910720,
+  "precision": "8bit",
+  "prediction_count": 1368,
+  "resource_preflight": {
+    "after_stage": {
+      "free_disk_bytes": 33122369536,
+      "free_memory_bytes_estimate": 30923764531
+    },
+    "before_stage": {
+      "free_disk_bytes": 33122488320,
+      "free_memory_bytes_estimate": 30923764531
+    }
+  },
+  "runtime": {
+    "lock_path": "specs/decision-model-support/evaluation/jevstyle-mlx-runtime/poetry.lock",
+    "lock_sha256": "8e50ab3a48cc4b0b6896cf8241b111d1619d50af41982257970dfb7689d4078d",
+    "packages": {
+      "huggingface-hub": "1.33.0",
+      "mlx": "0.32.2",
+      "mlx-lm": "0.31.3",
+      "numpy": "2.5.3",
+      "safetensors": "0.8.0",
+      "tokenizers": "0.23.2"
+    },
+    "python_version": "3.14.6"
+  }
+}

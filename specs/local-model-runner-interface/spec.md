@@ -4,8 +4,9 @@
 
 - Feature slug: `local-model-runner-interface`
 - Mode: guided
-- Status: implemented through the T5 manual gate and canonical generation-budget
-  adoption
+- Status: implemented through T6 pattern-selected causal-LM and
+  causal-LM-plus-PEFT profiles; implementation and installed-wheel evidence are
+  recorded in `host-model-adapter-composition` T3/T4
 - Owner: dynamic-agent-runner local-model and workflow-host boundaries
 - Plan: `plan.md`
 - Tasks: `tasks.md`
@@ -49,6 +50,15 @@ arbitrary Transformer architectures. It does include one fixed, host-detected
 MPS placement rule so a supported profile can avoid Accelerate disk offload on
 an MPS-capable host. Those broader capabilities belong to later work only when
 a concrete model requires them.
+
+Model construction is extended by the approved pattern request in
+`specs/host-model-adapter-composition/spec.md`. That request resolves common
+standalone causal-LM, causal-LM-plus-PEFT, existing single-image PEFT, and
+single-GGUF patterns into DAR-owned runner/profile bindings. This does not
+change the current single-image loader behavior or admit a model by its exact
+repository or adapter identity. The new standalone and text PEFT loaders must
+be specified and tested as part of that implementation before they are
+advertised as runtime-supported.
 
 ## Closed `transformers-peft-v1` Profile
 

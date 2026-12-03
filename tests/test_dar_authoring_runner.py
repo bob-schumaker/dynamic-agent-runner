@@ -58,6 +58,9 @@ from dynamic_agent_runner.workflow_host.mcp_surfaces import (  # noqa: E402
     MCPDiscoveredTool,
     MCPSurfaceSnapshotControlPlane,
 )
+from dynamic_agent_runner.workflow_host.mcp_tools import (  # noqa: E402
+    SemanticMCPToolBinding,
+)
 from dynamic_agent_runner.workflow_host.package_sources import (
     PackageSourceSelectionPolicy,
 )  # noqa: E402
@@ -69,9 +72,6 @@ from dynamic_agent_runner.workflow_host.preparation import (
     WorkflowInvocationPreparationService,
 )  # noqa: E402
 from dynamic_agent_runner.workflow_host.profiles import LocalModelProfileControlPlane  # noqa: E402
-from dynamic_agent_runner.workflow_host.profiles import (  # noqa: E402
-    FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
-)
 from dynamic_agent_runner.workflow_host.model_execution_binding import (  # noqa: E402
     ModelExecutionBinding,
     ModelRunnerProvider,
@@ -1065,6 +1065,34 @@ def test_runner_rejects_a_locked_runner_before_sealed_input_loading(
         )
 
 
+def test_runner_preserves_bounded_model_material_unavailable_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from dynamic_agent_runner.local_model_preparation import (
+        LocalModelPreparationUnavailable,
+    )
+
+    runner, preparation, registration, _revision, _client = _runner(tmp_path)
+    prepared = preparation.prepare(
+        workflow_id=registration.workflow_id,
+        prompt="Answer me.",
+        now=NOW,
+    )
+    monkeypatch.setattr(
+        runner._model_adapter,
+        "create_response",
+        lambda _request: (_ for _ in ()).throw(
+            LocalModelPreparationUnavailable("material_unavailable")
+        ),
+    )
+
+    with pytest.raises(RunDarWorkflowError, match="material_unavailable"):
+        runner.run(
+            RunDarWorkflowRequest(registration.workflow_id, prepared.prepared_input_id),
+            now=NOW,
+        )
+
+
 def test_runner_rejects_unsatisfied_requirement_before_artifact_materialization(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1454,10 +1482,26 @@ def test_runner_passes_terminal_bytes_only_between_declared_processors(
     assert result == "<svg/>"
     assert observed == [b'{"rooms":[]}', b'{"rooms":[]}']
     diagnostic = runner.terminal_processor_diagnostic("processor-run", now=NOW)
-    assert diagnostic.original == b'{"rooms":[]}'
-    assert diagnostic.admitted == b"<svg/>"
+    assert diagnostic.original_byte_count == len(b'{"rooms":[]}')
+    assert diagnostic.admitted_byte_count == len(b"<svg/>")
     assert diagnostic.repair_categories == ("none", "none")
     assert diagnostic.original_digest != diagnostic.admitted_digest
+    records = runner._terminal_diagnostic_store.active_records(  # type: ignore[attr-defined]
+        kind="terminal_processor_diagnostic", owner="test-local-user", now=NOW
+    )
+    payload = records[0][1].payload
+    assert set(payload) == {
+        "run_id",
+        "original_byte_count",
+        "original_digest",
+        "admitted_byte_count",
+        "admitted_digest",
+        "repair_categories",
+    }
+    assert "original_base64" not in payload
+    assert "admitted_base64" not in payload
+    assert b'{"rooms":[]}' not in repr(payload).encode()
+    assert b"<svg/>" not in repr(payload).encode()
 
 
 def test_runner_rejects_a_terminal_processor_envelope_without_bounded_output(
@@ -1487,9 +1531,42 @@ def test_runner_rejects_a_terminal_processor_envelope_without_bounded_output(
         )
 
     diagnostic = runner.terminal_processor_diagnostic("rejected-processor-run", now=NOW)
-    assert diagnostic.original == b'{"rooms":[]}'
-    assert diagnostic.admitted is None
+    assert diagnostic.original_byte_count == len(b'{"rooms":[]}')
+    assert diagnostic.admitted_byte_count is None
+    assert diagnostic.admitted_digest is None
     assert diagnostic.repair_categories == ()
+
+
+def test_terminal_processor_diagnostic_reads_legacy_payload_without_exposing_bytes(
+    tmp_path: Path,
+) -> None:
+    import base64
+    import hashlib
+
+    runner, _, _, _, _ = _runner(tmp_path)
+    original = b"legacy terminal output"
+    runner._terminal_diagnostic_store.issue(  # type: ignore[attr-defined]
+        kind="terminal_processor_diagnostic",
+        owner="test-local-user",
+        payload={
+            "run_id": "legacy-run",
+            "original_base64": base64.b64encode(original).decode("ascii"),
+            "original_digest": hashlib.sha256(original).hexdigest(),
+            "admitted_base64": None,
+            "admitted_digest": None,
+            "repair_categories": [],
+        },
+        expires_at=NOW + timedelta(days=1),
+        now=NOW,
+    )
+
+    diagnostic = runner.terminal_processor_diagnostic("legacy-run", now=NOW)
+
+    assert diagnostic.original_byte_count == len(original)
+    assert diagnostic.original_digest == hashlib.sha256(original).hexdigest()
+    assert diagnostic.admitted_byte_count is None
+    assert not hasattr(diagnostic, "original")
+    assert not hasattr(diagnostic, "admitted")
 
 
 def test_runner_retains_and_loads_debug_fragments_for_the_local_owner(
@@ -1512,6 +1589,15 @@ def test_runner_retains_and_loads_debug_fragments_for_the_local_owner(
         backend_max_new_tokens = 65_536
 
     collector.record_fragment(Generated())
+    collector.record_terminal(
+        TerminalProcessorDiagnostic(
+            original_digest="a" * 64,
+            original_byte_count=len(b"private terminal bytes"),
+            admitted_digest="b" * 64,
+            admitted_byte_count=len(b"normalized bytes"),
+            repair_categories=("none",),
+        )
+    )
     runner._retain_debug_diagnostic(  # type: ignore[attr-defined]
         collector, outcome="failed", now=NOW
     )
@@ -1529,8 +1615,20 @@ def test_runner_retains_and_loads_debug_fragments_for_the_local_owner(
     assert diagnostic.fragments[0].packed_context_tokens == 3
     assert diagnostic.fragments[0].elapsed_milliseconds == 42
     assert diagnostic.fragments[0].stop_classification == "completed"
-    assert diagnostic.terminal is None
+    assert diagnostic.terminal is not None
+    assert diagnostic.terminal.original_byte_count == len(b"private terminal bytes")
+    assert diagnostic.terminal.admitted_byte_count == len(b"normalized bytes")
     assert diagnostic.retention_limited is False
+    debug_records = runner._terminal_diagnostic_store.active_records(  # type: ignore[attr-defined]
+        kind="debug_workflow_diagnostic", owner="test-local-user", now=NOW
+    )
+    terminal_payload = debug_records[0][1].payload["terminal"]
+    assert isinstance(terminal_payload, dict)
+    assert "original_base64" not in terminal_payload
+    assert "admitted_base64" not in terminal_payload
+    assert terminal_payload["original_digest"] == "a" * 64
+    assert "private terminal bytes" not in repr(terminal_payload)
+    assert "normalized bytes" not in repr(terminal_payload)
 
 
 def test_debug_run_retains_fragments_without_exposing_them_normally(
@@ -1714,10 +1812,10 @@ def test_debug_diagnostic_marks_aggregate_retention_limit(tmp_path: Path) -> Non
     collector.record_fragment(Generated())
     collector.record_terminal(
         TerminalProcessorDiagnostic(
-            original=b"terminal",
             original_digest="a" * 64,
-            admitted=None,
+            original_byte_count=len(b"terminal"),
             admitted_digest=None,
+            admitted_byte_count=None,
             repair_categories=(),
         )
     )
@@ -2477,6 +2575,7 @@ def _tool_runner(
     body_from_artifact: bool = False,
     body_composed_from_artifact: bool = False,
     artifact_verifier: object | None = None,
+    semantic_mcp_bindings: tuple[SemanticMCPToolBinding, ...] = (),
 ):
     source = tmp_path / "packages" / "mail-reader"
     shutil.copytree(TEMPLATE_ROOT, source)
@@ -2905,6 +3004,7 @@ def _tool_runner(
             mcp_bindings=mcp_bindings,
             mcp_client=mcp_client,
             mcp_surfaces=surfaces,
+            semantic_mcp_bindings=semantic_mcp_bindings,
             action_ledger=(
                 WorkflowActionLedger(store=store, owner="local-os-user-v1:501:ada")
                 if side_effect or mixed
@@ -3333,46 +3433,6 @@ def test_runner_clears_converter_payload_and_records_cancellation(
     assert runner.traces()[-1].status == "failed"
 
 
-def test_floorplan_run_validates_shaped_terminal_output_after_image_delivery(
-    tmp_path: Path,
-) -> None:
-    validated: list[bytes] = []
-    runner, preparation, registration, _, _ = _runner(
-        tmp_path,
-        vision=True,
-        terminal_validator=True,
-        package_model="qwen25-vl-3b-floorplan-grpo",
-        artifact_verifier=VisionArtifactVerifier(),
-        response_content='<svg xmlns="http://www.w3.org/2000/svg"/>',
-        local_tool_executor=lambda _command, content, _timeout: (
-            validated.append(content)
-            or (
-                b'{"valid":true}' if content.startswith(b"<svg") else b'{"valid":false}'
-            )
-        ),
-    )
-    prepared = preparation.prepare(
-        workflow_id=registration.workflow_id,
-        prompt="Create a floorplan.",
-        workspace_artifact_ids=("v1.source-image",),
-        now=NOW,
-    )
-
-    result = runner.run(
-        RunDarWorkflowRequest.from_mapping(
-            {
-                "format_version": 1,
-                "workflow_id": registration.workflow_id,
-                "prepared_input_id": prepared.prepared_input_id,
-            }
-        ),
-        now=NOW,
-    )
-
-    assert result.output == {"message": '<svg xmlns="http://www.w3.org/2000/svg"/>'}
-    assert validated == [b'<svg xmlns="http://www.w3.org/2000/svg"/>']
-
-
 def test_runner_rejects_terminal_output_that_misses_registered_contract_field(
     tmp_path: Path,
 ) -> None:
@@ -3399,35 +3459,7 @@ def test_runner_rejects_terminal_output_that_misses_registered_contract_field(
     assert runner.traces()[-1].status == "failed"
 
 
-def test_fastmail_terminal_output_rejects_raw_projected_messages() -> None:
-    raw_projection = json.dumps(
-        {
-            "status": "complete",
-            "window": "previous_24_hours",
-            "matched_count": 1,
-            "truncated": False,
-            "items": [
-                {
-                    "message_reference": "opaque-1",
-                    "subject": "Synthetic message",
-                    "sender": "synthetic@example.invalid",
-                    "received_at": "2026-09-05T00:00:00Z",
-                    "preview": "Synthetic preview",
-                }
-            ],
-            "warnings": [],
-        }
-    )
-
-    with pytest.raises(RunDarWorkflowError, match="terminal output"):
-        workflow_runner_module._terminal_output(
-            raw_projection,
-            {"required_fields": ["message"]},
-            adapter_id=FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
-        )
-
-
-def test_fastmail_terminal_output_normalizes_a_classified_report() -> None:
+def test_terminal_output_passes_report_to_declared_processor() -> None:
     report = json.dumps(
         {
             "status": "complete",
@@ -3452,17 +3484,9 @@ def test_fastmail_terminal_output_normalizes_a_classified_report() -> None:
     output = workflow_runner_module._terminal_output(
         report,
         {"required_fields": ["message"]},
-        adapter_id=FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
     )
 
-    assert json.loads(output["message"])["items"] == [
-        {
-            "message_reference": "opaque-1",
-            "subject": "Synthetic message",
-            "classification": "needs_reply",
-            "rationale": "A response is requested.",
-        }
-    ]
+    assert output == {"message": report}
 
 
 def test_runner_executes_one_registered_reviewed_read_only_mcp_workflow(
@@ -3486,6 +3510,80 @@ def test_runner_executes_one_registered_reviewed_read_only_mcp_workflow(
 
     assert result.output == {"message": "three unread messages"}
     assert mcp_client.calls == [("list_unread", {"folder": "inbox"})]
+
+
+def test_runner_resolves_host_semantic_mcp_binding_at_workflow_construction(
+    tmp_path: Path,
+) -> None:
+    semantic = SemanticMCPToolBinding(
+        workflow_tool_id="mail_lookup",
+        remote_tool_name="list_unread",
+        model_input_schema={
+            "type": "object",
+            "properties": {"folder": {"type": "string"}},
+            "required": ["folder"],
+            "additionalProperties": False,
+        },
+        model_output_schema={"type": "object"},
+        build_remote_arguments=lambda _arguments, _now: {"folder": "host-fixed"},
+        project_result=lambda _result: {"safe": True},
+    )
+    runner, preparation, mcp_client, _ = _tool_runner(
+        tmp_path, semantic_mcp_bindings=(semantic,)
+    )
+    prepared = preparation.prepare(
+        workflow_id="mail-reader", prompt="List unread email.", now=NOW
+    )
+
+    result = runner.run(
+        RunDarWorkflowRequest.from_mapping(
+            {
+                "format_version": 1,
+                "workflow_id": "mail-reader",
+                "prepared_input_id": prepared.prepared_input_id,
+            }
+        ),
+        now=NOW,
+    )
+
+    assert result.output == {"message": "three unread messages"}
+    assert mcp_client.calls == [("list_unread", {"folder": "host-fixed"})]
+
+
+def test_runner_rejects_semantic_binding_for_side_effecting_mcp_tool(
+    tmp_path: Path,
+) -> None:
+    semantic = SemanticMCPToolBinding(
+        workflow_tool_id="mail_send",
+        remote_tool_name="send_email",
+        model_input_schema={"type": "object"},
+        model_output_schema={"type": "object"},
+        build_remote_arguments=lambda arguments, _now: dict(arguments),
+        project_result=lambda result: dict(result),
+    )
+    runner, preparation, mcp_client, model_client = _tool_runner(
+        tmp_path,
+        side_effect=True,
+        semantic_mcp_bindings=(semantic,),
+    )
+    prepared = preparation.prepare(
+        workflow_id="mail-reader", prompt="ada@example.test\nWelcome!", now=NOW
+    )
+
+    with pytest.raises(RunDarWorkflowError, match="registered MCP capability"):
+        runner.run(
+            RunDarWorkflowRequest.from_mapping(
+                {
+                    "format_version": 1,
+                    "workflow_id": "mail-reader",
+                    "prepared_input_id": prepared.prepared_input_id,
+                }
+            ),
+            now=NOW,
+        )
+
+    assert mcp_client.calls == []
+    assert model_client.responses.calls == []
 
 
 def test_runner_executes_one_registered_reviewed_side_effecting_mcp_workflow(

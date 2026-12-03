@@ -238,6 +238,65 @@ or snapshot references; they keep downloading and server supervision caller
 controlled. Install with the ``huggingface`` extra before using Hugging
 Face-backed discovery or downloads.
 
+.. header2:: Constructing a model composition
+
+Use ``ModelCompositionRequest`` with a DAR-owned pattern and ordered source
+references to resolve model files while the workflow package is being built.
+For local paths, provide the host-owned ``LocalModelContentStore`` used later
+to execute the package. Hub sources are pinned to a repository commit during
+construction.
+
+.. code-block:: python
+
+   from pathlib import Path
+   from dynamic_agent_runner import (
+       ModelCompositionRequest,
+       ModelSourceReference,
+       host_model_content_store,
+       write_model_composition_lock,
+   )
+
+   host_root = Path("/var/lib/dar")
+   lock = write_model_composition_lock(
+       Path("path/to/workflow-package"),
+       ModelCompositionRequest(
+           pattern="transformers-causal-lm-v1",
+           sources=[ModelSourceReference("huggingface_repo", "org/model")],
+       ),
+       logical_model_id="workflow-model",
+       local_store=host_model_content_store(host_root),
+   )
+
+The package must not contain ``package-manifest.json`` yet. The function writes
+``model-materials.json`` before finalization; the canonical package manifest
+then includes its exact digest. Re-resolving after package identity is committed
+is rejected. A package using local paths can execute only on a host with the
+matching store ID and verified content; its lock contains no client path.
+The host store is rooted at ``<host_state_root>/model-content-store`` and can
+be opened through ``host_model_content_store(...)`` by both construction and
+execution code.
+
+For a Hub repository with several GGUF quantizations, select the required file
+on the source reference. The GGUF pattern checks that this file exists in the
+listed repository before it downloads and hashes that file:
+
+.. code-block:: python
+
+   ModelCompositionRequest(
+       pattern="llama-cpp-single-gguf-v1",
+       sources=[
+           ModelSourceReference(
+               "huggingface_repo",
+               "Qwen/Qwen2.5-3B-Instruct-GGUF",
+               filename="qwen2.5-3b-instruct-q4_k_m.gguf",
+           )
+       ],
+   )
+
+The filename selects an artifact within the listed repository; the pattern
+still assigns its role and loader. Repositories with several GGUF files remain
+ambiguous when no filename is supplied.
+
 .. header2:: Direct llama.cpp local models
 
 Use ``LlamaCppLocalModelConfig`` when a caller owns a GGUF model and wants
@@ -337,7 +396,29 @@ OpenAI-compatible local server, use ``LocalOpenAIEndpointConfig`` instead.
 Structured output, embeddings, multimodal IO, streaming public APIs,
 conversion, and server lifecycle helpers remain unsupported feature surfaces.
 
-For the pinned ``mlx-community/Qwen3-4B-Instruct-2507-nvfp4`` artifact at
+Trusted adapter packages can inspect the bounded public projection metadata and
+health without resolving Hugging Face material or loading the MLX runtime:
+
+.. code-block:: python
+
+   from dynamic_agent_runner import (
+       describe_mlx_external_adapter,
+       probe_mlx_external_adapter,
+   )
+
+   metadata = describe_mlx_external_adapter(adapter)
+   health = probe_mlx_external_adapter(adapter)
+
+``MLXExternalAdapterMetadata`` contains the single model alias, DAR-computed
+canonical model identity, model format, declared capabilities, response
+formats, and tool-call compatibility. It does not expose paths, codecs,
+backends, or mutable configuration. Health reports only ``ready``,
+``unavailable``, or ``failed`` with a bounded reason code. These inspection
+results never authorize execution; the native adapter repeats platform,
+material, identity, codec, and request checks when invoked.
+
+The adapter package provides helpers for the pinned
+``mlx-community/Qwen3-4B-Instruct-2507-nvfp4`` artifact at
 revision ``111ab717db337468c86004a79bd9df19c6e3986d``,
 ``create_qwen3_mlx_local_adapter(...)`` and
 ``create_qwen3_mlx_local_async_adapter(...)`` package a strict native-envelope
@@ -345,13 +426,18 @@ codec with a compatible backend. The caller loads the exact local model and
 passes its ``(model, tokenizer)`` pair; ``expected_model_id`` must be
 ``PINNED_QWEN3_MLX_MODEL_ID``:
 
+Install the separate adapter package in the same environment before running
+this example::
+
+   python -m pip install "dynamic-agent-adapters @ git+https://github.com/bob-schumaker/dynamic-agent-adapters.git@13b39739829f21c8169ba7033c82b3747c0f7398"
+
 .. code-block:: python
 
    from mlx_lm import load
 
-   from dynamic_agent_runner import (
+   from dynamic_agent_runner import MLXLocalModelConfig
+   from dynamic_agent_adapters import (
        PINNED_QWEN3_MLX_MODEL_ID,
-       MLXLocalModelConfig,
        create_qwen3_mlx_local_adapter,
        create_qwen3_mlx_local_async_adapter,
    )

@@ -19,6 +19,9 @@ from dynamic_agent_runner import (
     run_agent_workflow,
 )
 from dynamic_agent_runner.guardrails import InMemoryGuardrailRegistry
+from dynamic_agent_runner.local_model_preparation import (
+    LocalModelPreparationUnavailable,
+)
 from dynamic_agent_runner.openai_client import (
     AsyncOpenAIClientAdapter,
     OpenAIClientAdapter,
@@ -51,16 +54,6 @@ from dynamic_agent_runner.workflow_host.model_execution_binding import (
     ModelExecutionBindingError,
     ModelRunnerRegistry,
 )
-from dynamic_agent_runner.workflow_host.fastmail_triage import (
-    FastmailTriageBindingError,
-    create_fastmail_triage_search_binding,
-    default_fastmail_triage_query,
-    project_fastmail_triage_result,
-)
-from dynamic_agent_runner.workflow_host.fastmail_triage_report import (
-    FastmailTriageReportError,
-    normalize_fastmail_triage_report,
-)
 from dynamic_agent_runner.workflow_host.mcp_binding import (
     MCPWorkflowCapabilityBindingControlPlane,
 )
@@ -70,6 +63,7 @@ from dynamic_agent_runner.workflow_host.mcp_surfaces import (
 from dynamic_agent_runner.workflow_host.mcp_tools import (
     MCPToolCallCounter,
     MCPToolBindingError,
+    SemanticMCPToolBinding,
     create_read_only_mcp_tool_bindings,
 )
 from dynamic_agent_runner.workflow_host.local_tools import (
@@ -114,7 +108,6 @@ from dynamic_agent_runner.workflow_host.workspace_ingress import (
     OpaqueBinaryArtifactReference,
 )
 from dynamic_agent_runner.workflow_host.profiles import (
-    FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID,
     InstallationIdentityProvider,
     LocalModelProfile,
 )
@@ -190,12 +183,12 @@ class RedactedRunTrace:
 
 @dataclass(frozen=True)
 class TerminalProcessorDiagnostic:
-    """Authenticated local-only retained processor input and admitted output."""
+    """Authenticated local-only processor metadata without terminal content."""
 
-    original: bytes
     original_digest: str
-    admitted: bytes | None
+    original_byte_count: int
     admitted_digest: str | None
+    admitted_byte_count: int | None
     repair_categories: tuple[str, ...]
 
 
@@ -294,7 +287,9 @@ class _DebugDiagnosticCollector:
 
         if terminal is None:
             return
-        byte_count = len(terminal.original) + len(terminal.admitted or b"")
+        byte_count = len(
+            json.dumps(_terminal_diagnostic_payload(terminal)).encode("utf-8")
+        )
         if self._bytes + byte_count > _MAX_DEBUG_DIAGNOSTIC_BYTES:
             self.retention_limited = True
             return
@@ -340,6 +335,8 @@ class WorkflowRunner:
         mcp_bindings: MCPWorkflowCapabilityBindingControlPlane | None = None,
         mcp_client: AuthorizedMCPToolClient | None = None,
         mcp_surfaces: MCPSurfaceSnapshotControlPlane | None = None,
+        semantic_mcp_bindings: tuple[SemanticMCPToolBinding, ...] = (),
+        mcp_max_response_bytes: int = 1_048_576,
         action_ledger: WorkflowActionLedger | None = None,
         approval_store: WorkflowApprovalStore | None = None,
         local_tool_executor: LocalToolExecutor | None = None,
@@ -366,6 +363,13 @@ class WorkflowRunner:
         self._mcp_bindings = mcp_bindings
         self._mcp_client = mcp_client
         self._mcp_surfaces = mcp_surfaces
+        self._semantic_mcp_bindings = tuple(semantic_mcp_bindings)
+        semantic_ids = {
+            binding.workflow_tool_id for binding in self._semantic_mcp_bindings
+        }
+        if len(semantic_ids) != len(self._semantic_mcp_bindings):
+            raise MCPToolBindingError("duplicate semantic MCP workflow tool ID")
+        self._mcp_max_response_bytes = mcp_max_response_bytes
         self._action_ledger = action_ledger
         self._approval_store = approval_store
         self._local_tool_executor = local_tool_executor
@@ -474,7 +478,6 @@ class WorkflowRunner:
                 output = _terminal_output(
                     processed_result,
                     terminal_output_contract,
-                    adapter_id=self._configured_profile.adapter_id,
                 )
                 self._validate_terminal_output(
                     policy=policy, package_root=Path(package_root), output=output
@@ -497,6 +500,16 @@ class WorkflowRunner:
             if isinstance(error, RunDarWorkflowError):
                 raise
             raise RunDarWorkflowError("registered workflow run failed") from error
+        except LocalModelPreparationUnavailable as error:
+            self._traces.append(
+                RedactedRunTrace(run_id, request.workflow_id, "failed", 0)
+            )
+            reason = (
+                "material_unavailable"
+                if str(error) == "material_unavailable"
+                else "registered model material is unavailable"
+            )
+            raise RunDarWorkflowError(reason) from error
         except Exception as error:
             self._traces.append(
                 RedactedRunTrace(run_id, request.workflow_id, "failed", 0)
@@ -944,14 +957,12 @@ class WorkflowRunner:
                 owner=self._terminal_diagnostic_owner,
                 payload={
                     "run_id": run_id,
-                    "original_base64": base64.b64encode(original).decode("ascii"),
                     "original_digest": _digest_bytes(original),
-                    "admitted_base64": (
-                        base64.b64encode(admitted).decode("ascii")
-                        if admitted is not None
-                        else None
-                    ),
+                    "original_byte_count": len(original),
                     "admitted_digest": _digest_bytes(admitted)
+                    if admitted is not None
+                    else None,
+                    "admitted_byte_count": len(admitted)
                     if admitted is not None
                     else None,
                     "repair_categories": list(repair_categories),
@@ -1315,21 +1326,36 @@ class WorkflowRunner:
             counter = MCPToolCallCounter(policy.task_invocation.max_total_tool_calls)
             approval_grants = WorkflowRunApprovalGrants()
             bindings = []
+            tool_ids = {tool.tool_id for tool in policy.declared_tools}
+            selected_semantic = tuple(
+                semantic
+                for semantic in self._semantic_mcp_bindings
+                if semantic.workflow_tool_id in tool_ids
+            )
+            selected_semantic_ids = {
+                item.workflow_tool_id for item in selected_semantic
+            }
+            if any(
+                tool.tool_id in selected_semantic_ids and tool.side_effect != "read"
+                for tool in policy.declared_tools
+            ):
+                raise MCPToolBindingError(
+                    "semantic MCP binding does not match a read-only tool"
+                )
             if read_tools:
-                if (
-                    self._configured_profile.adapter_id
-                    == FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID
-                ):
-                    bindings.append(
-                        create_fastmail_triage_search_binding(
+                if selected_semantic:
+                    bindings.extend(
+                        create_read_only_mcp_tool_bindings(
                             policy=policy,
                             binding_id=registration.mcp_binding_id,
                             binding_control=self._mcp_bindings,
                             client=self._mcp_client,
                             surfaces=self._mcp_surfaces,
-                            query_builder=default_fastmail_triage_query,
-                            result_projector=project_fastmail_triage_result,
-                            now=lambda: now,
+                            tools=read_tools,
+                            counter=counter,
+                            semantic_bindings=self._semantic_mcp_bindings,
+                            now=now,
+                            max_response_bytes=self._mcp_max_response_bytes,
                         )
                     )
                 else:
@@ -1393,7 +1419,6 @@ class WorkflowRunner:
             return bindings
         except (
             AuthorizedToolBindingError,
-            FastmailTriageBindingError,
             MCPToolBindingError,
         ) as error:
             raise RunDarWorkflowError(
@@ -1494,20 +1519,11 @@ def _render_prompt(prompt: str, additional_context: str) -> str:
 def _terminal_output(
     value: object,
     contract: Mapping[str, Any],
-    *,
-    adapter_id: str,
 ) -> dict[str, object]:
     if not isinstance(value, str) or not value:
         raise RunDarWorkflowError("workflow terminal output is not a message")
     if len(value.encode("utf-8")) > 32 * 1024:
         raise RunDarWorkflowError("workflow terminal output exceeds the response limit")
-    if adapter_id == FASTMAIL_TRIAGE_LLAMA_CPP_ADAPTER_ID:
-        try:
-            value = json.dumps(
-                normalize_fastmail_triage_report(value), separators=(",", ":")
-            )
-        except FastmailTriageReportError as error:
-            raise RunDarWorkflowError("Fastmail terminal output is invalid") from error
     output = {"message": value}
     required_fields = contract.get("required_fields")
     if not isinstance(required_fields, list) or any(
@@ -1707,31 +1723,47 @@ def _terminal_processor_category(evidence: Mapping[str, object]) -> str:
 def _terminal_processor_diagnostic(
     payload: Mapping[str, object],
 ) -> TerminalProcessorDiagnostic:
-    original = _diagnostic_bytes(payload.get("original_base64"))
-    admitted_value = payload.get("admitted_base64")
-    admitted = _diagnostic_bytes(admitted_value) if admitted_value is not None else None
     original_digest = payload.get("original_digest")
     admitted_digest = payload.get("admitted_digest")
+    original_byte_count = payload.get("original_byte_count")
+    admitted_byte_count = payload.get("admitted_byte_count")
     categories = payload.get("repair_categories")
+    if "original_base64" in payload or "admitted_base64" in payload:
+        original = _diagnostic_bytes(payload.get("original_base64"))
+        admitted_value = payload.get("admitted_base64")
+        admitted = (
+            _diagnostic_bytes(admitted_value) if admitted_value is not None else None
+        )
+        if original_digest != _digest_bytes(original) or (
+            admitted is not None and admitted_digest != _digest_bytes(admitted)
+        ):
+            raise RunDarWorkflowError("terminal processor diagnostic is unavailable")
+        original_byte_count = len(original)
+        admitted_byte_count = len(admitted) if admitted is not None else None
     if (
         not isinstance(original_digest, str)
-        or original_digest != _digest_bytes(original)
-        or admitted is not None
+        or len(original_digest) != 64
+        or any(character not in "0123456789abcdef" for character in original_digest)
+        or not _nonnegative_int(original_byte_count)
+        or (admitted_digest is None) != (admitted_byte_count is None)
+        or admitted_digest is not None
         and (
             not isinstance(admitted_digest, str)
-            or admitted_digest != _digest_bytes(admitted)
+            or len(admitted_digest) != 64
+            or any(character not in "0123456789abcdef" for character in admitted_digest)
+            or not _nonnegative_int(admitted_byte_count)
         )
-        or admitted is None
-        and admitted_digest is not None
         or not isinstance(categories, list)
         or any(not isinstance(category, str) or not category for category in categories)
     ):
         raise RunDarWorkflowError("terminal processor diagnostic is unavailable")
     return TerminalProcessorDiagnostic(
-        original=original,
         original_digest=original_digest,
-        admitted=admitted,
+        original_byte_count=original_byte_count,
         admitted_digest=admitted_digest if isinstance(admitted_digest, str) else None,
+        admitted_byte_count=(
+            admitted_byte_count if isinstance(admitted_byte_count, int) else None
+        ),
         repair_categories=tuple(categories),
     )
 
@@ -1742,14 +1774,10 @@ def _terminal_diagnostic_payload(
     if diagnostic is None:
         return None
     return {
-        "original_base64": base64.b64encode(diagnostic.original).decode("ascii"),
         "original_digest": diagnostic.original_digest,
-        "admitted_base64": (
-            base64.b64encode(diagnostic.admitted).decode("ascii")
-            if diagnostic.admitted is not None
-            else None
-        ),
+        "original_byte_count": diagnostic.original_byte_count,
         "admitted_digest": diagnostic.admitted_digest,
+        "admitted_byte_count": diagnostic.admitted_byte_count,
         "repair_categories": list(diagnostic.repair_categories),
     }
 

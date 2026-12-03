@@ -52,6 +52,17 @@ class ModelMaterialTransport:
         raise NotImplementedError
 
 
+class ModelContentStore:
+    """Host-owned source for one construction-bound local material store."""
+
+    store_id: str
+
+    def read(self, *, store_id: str, sha256_digest: str) -> bytes | None:
+        """Read one object by digest only when the store identity matches."""
+
+        raise NotImplementedError
+
+
 @dataclass(frozen=True)
 class HostMaterialPolicy:
     """Receiver-local authorization for sealed material cache misses."""
@@ -93,9 +104,11 @@ class ModelMaterialAdmission:
         selected_provider_ids: Sequence[str],
         revalidate_selected: Callable[[Sequence[str]], bool],
         policy: HostMaterialPolicy,
+        local_store: ModelContentStore | None = None,
     ) -> None:
         self._cache = cache
         self._transport = transport
+        self._local_store = local_store
         self._providers = tuple(providers)
         self._selected_provider_ids = tuple(selected_provider_ids)
         self._revalidate_selected = revalidate_selected
@@ -155,15 +168,30 @@ class ModelMaterialAdmission:
         return tuple(providers)
 
     def _source(self, lock: ModelDependencyLock, source: ModelMaterialSource) -> bytes:
+        if source.source_type == "dar_content_store" and (
+            self._local_store is None or source.store_id != self._local_store.store_id
+        ):
+            raise ModelMaterialAdmissionError("material_unavailable")
         cached = self._cache.load(
             lock_digest=lock.digest, role=source.role, transformation_digest=None
         )
         if cached is not None and _matches(cached, source.sha256):
             return cached
-        if not self._policy.allow_download:
-            raise ModelMaterialAdmissionError("host_policy_denied")
         try:
-            content = self._transport.fetch(source)
+            if source.source_type == "dar_content_store":
+                assert self._local_store is not None and source.store_id is not None
+                content = self._local_store.read(
+                    store_id=source.store_id,
+                    sha256_digest=source.sha256,
+                )
+                if content is None:
+                    raise ModelMaterialAdmissionError("material_unavailable")
+            else:
+                if not self._policy.allow_download:
+                    raise ModelMaterialAdmissionError("host_policy_denied")
+                content = self._transport.fetch(source)
+        except ModelMaterialAdmissionError:
+            raise
         except Exception as error:  # noqa: BLE001 - transport errors stay redacted.
             raise ModelMaterialAdmissionError("material_unavailable") from error
         if not _matches(content, source.sha256):

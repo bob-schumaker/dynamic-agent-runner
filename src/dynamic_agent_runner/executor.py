@@ -44,6 +44,9 @@ from dynamic_agent_runner.decision_models import (
     DecisionModelUse,
     DecisionOption,
     DecisionQuestion,
+    build_model_adapter_descriptor_from_decision_profile,
+    project_legacy_decision_request,
+    project_legacy_decision_result,
     validate_decision_request,
     validate_decision_result,
 )
@@ -2284,6 +2287,17 @@ async def _execute_decision_step_async(
             f"decision_model node {node.id!r} profile does not support {request_mode.value} output"
         )
     request = _build_decision_model_request(node, state, binding)
+    try:
+        shared_descriptor = build_model_adapter_descriptor_from_decision_profile(
+            binding.profile, permitted_uses=binding.permitted_uses
+        )
+        shared_request = project_legacy_decision_request(
+            request, binding.profile, shared_descriptor
+        )
+    except DecisionModelContractError as exc:
+        raise WorkflowExecutionError(
+            f"decision_model node {node.id!r} has an invalid shared contract"
+        ) from exc
     outcome = await _invoke_decision_model_adapter(
         node, binding, request, sync_execution=sync_execution
     )
@@ -2296,6 +2310,14 @@ async def _execute_decision_step_async(
     except DecisionModelContractError as exc:
         raise WorkflowExecutionError(
             f"decision_model node {node.id!r} returned an invalid adapter result"
+        ) from exc
+    try:
+        project_legacy_decision_result(
+            outcome, request, binding.profile, shared_request
+        )
+    except DecisionModelContractError as exc:
+        raise WorkflowExecutionError(
+            f"decision_model node {node.id!r} returned an invalid shared result"
         ) from exc
     item: DecisionModelResultItem = outcome.results[0]
     route = _decision_model_route(node, item)

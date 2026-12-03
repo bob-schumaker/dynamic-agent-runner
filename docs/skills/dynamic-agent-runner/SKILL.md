@@ -1,6 +1,6 @@
 ---
 name: dynamic-agent-runner
-description: Use when consuming dynamic-agent-runner as a client library or CLI to load, validate, and run generated dynamic-agent workflow packages, provide callable tool registries, choose OpenAI or OpenAI-compatible model adapters, inspect execution state, and avoid unsupported runtime assumptions.
+description: Use when consuming dynamic-agent-runner as a client library or CLI to load and run workflow packages, bind chat or typed decision models (including caller-owned adapters), provide tool and guardrail collaborators, inspect execution state, and avoid unsupported runtime assumptions.
 ---
 
 # dynamic-agent-runner Client Usage
@@ -22,6 +22,13 @@ not package-maintenance guidance.
   adapters.
 - High-risk surfaces may be validated or preserved as metadata without being
   live runtime engines.
+
+## Integration Interface Reference
+
+Read `references/integration-recipes.md` for a compact map of downstream
+interfaces. The complete human-oriented recipes live in
+`docs/files/integration-recipes.rst`; keep the agent reference aligned with
+that Sphinx source.
 
 ## Choose the Entry Point
 
@@ -300,6 +307,61 @@ Built-in tool packs are opt-in and require injected collaborators:
   `summarize_capability_report(...)`, and `ResolvedModelSelection` support
   bounded host handoff payloads.
 
+For a native provider or model runtime without a built-in helper, use the
+receiver-approved `DARExternalAdapterProtocol` BYOM boundary. Its descriptor
+binds the adapter ID, model alias and identity, execution mode, capabilities,
+and limits. Protocol v1 accepts text messages and returns a normalized model
+response; it does not provide streaming or persistent provider sessions. The
+host owns model loading, health checks, and lifecycle. Tool calling and JSON
+schema output require the adapter to advertise and implement those capabilities.
+An adapter cannot access tool handlers or approval objects. See
+`README.md`'s *External model adapters* section and
+`references/integration-recipes.md` for the interface map; use
+`docs/files/integration-recipes.rst` for full client-facing recipes.
+
+## Supplying a Decision Model
+
+Typed workflow decisions use `DecisionModelAdapter` and
+`DecisionModelBinding`; they are separate from chat-generation
+`model_adapter` objects. A `decision_step` with
+`decision_subtype: decision_model` names a `decision_profile`. Supply a
+`decision_model_bindings` mapping whose key is that exact profile ID, either
+to `WorkflowExecutionContext` or to the lower-level execution API.
+
+The caller owns the decision model loader and runtime. The adapter's
+`decide(request)` returns a `DecisionModelResult` bound to the exact
+`DecisionModelIdentity` in its profile. Return one result per question in
+request order; choices must use declared option IDs, and score results must
+declare their score semantics. Keep permitted use explicit. A workflow-decision
+binding does not automatically authorize `context_retention`.
+
+Do not confuse a DMS evaluation row with an admitted runtime profile. DAR-owned
+model adapters bind exact model, source, runtime, and material identities; a
+family name or benchmark result does not extend that allowlist. For example,
+the DMS-20 Jev-Style 2B MLX 8-bit row is not covered by the current DMS-17
+Jev-Style adapter, whose admitted MLX profile is the exact 0.8B v3 checkpoint.
+To use a different checkpoint, the client must supply its own decision adapter
+and binding or DAR must admit a separate exact profile. See
+`docs/files/integration-recipes.rst` for a complete host-owned adapter and
+manifest example.
+
+## Host Integration Interfaces
+
+Pass runtime collaborators explicitly. The main client seams are:
+
+- `model_adapter` for chat generation, including approved external adapters
+- `decision_model_bindings` for typed choices or scores
+- `tool_registry` for callable tools and MCP-backed handlers
+- `guardrail_registry` for declared live input guardrails
+- `trace_sink` and `lifecycle_hooks` for observation
+- `context_selector` and `embedding_producer` when the workflow declares
+  those capabilities
+
+`WorkflowExecutionContext` groups stable collaborators across runs. DAR does
+not discover client tools, start model servers, own external persistence, or
+create embeddings/retrievers implicitly. Use
+`references/integration-recipes.md` for the interface map.
+
 ## Runtime Metadata the Client Should Not Overinterpret
 
 The runtime preserves and validates metadata such as:
@@ -367,6 +429,7 @@ Useful repository-local docs:
 - `docs/files/python-api.rst`
 - `docs/files/cli.rst`
 - `docs/files/tool-registry.rst`
+- `docs/files/integration-recipes.rst`
 - `docs/files/runtime-policies.rst`
 - `docs/files/tracing-and-observability.rst`
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import nullcontext
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,8 +16,11 @@ from dynamic_agent_runner.errors import ModelExecutionError
 
 from dynamic_agent_runner.local_model_preparation import (
     LocalModelArtifact,
+    LocalModelLoaderProfile,
     LocalModelPreparationRecipe,
     PreparedArtifactSet,
+    TRANSFORMERS_CAUSAL_LM_PEFT_V1,
+    TRANSFORMERS_CAUSAL_LM_V1,
     TRANSFORMERS_PEFT_SINGLE_IMAGE_V1,
 )
 from dynamic_agent_runner.openai_client import OpenAIMessage, build_openai_request
@@ -26,6 +30,15 @@ from dynamic_agent_runner.workflow_host.descriptor import DeclaredInputConverter
 class FakeImage:
     width = 1
     height = 1
+
+
+@pytest.fixture
+def fake_torch_inference_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(
+        sys.modules,
+        "torch",
+        SimpleNamespace(inference_mode=nullcontext),
+    )
 
 
 def _test_transformers_recipe() -> LocalModelPreparationRecipe:
@@ -197,6 +210,164 @@ def test_packed_runner_loads_processor_without_loading_the_model_backend(
 
     assert runner.input_context.processor is processor
     assert calls == ["processor"]
+
+
+@pytest.mark.parametrize(
+    ("loader_profile", "groups"),
+    (
+        (
+            TRANSFORMERS_CAUSAL_LM_V1,
+            {"model": ("model_config", "model_weights", "model_tokenizer")},
+        ),
+        (
+            TRANSFORMERS_CAUSAL_LM_PEFT_V1,
+            {
+                "base": ("base_config", "base_weights", "base_tokenizer"),
+                "adapter": ("adapter_config", "adapter_weights"),
+            },
+        ),
+    ),
+)
+def test_transformers_generation_runner_accepts_standard_causal_profiles(
+    tmp_path: Path,
+    loader_profile: LocalModelLoaderProfile,
+    groups: dict[str, tuple[str, ...]],
+) -> None:
+    from dynamic_agent_runner.workflow_host.transformers_peft_model import (
+        GeneratedText,
+        PackedModelInput,
+        TransformersGenerateRunner,
+    )
+
+    artifacts = tuple(
+        LocalModelArtifact(
+            role=role,
+            repo_id="org/model",
+            revision="a" * 40,
+            filename=f"{role}.safetensors" if "weight" in role else f"{role}.json",
+            sha256="b" * 64,
+            group=group,
+        )
+        for group, roles in groups.items()
+        for role in roles
+    )
+    recipe = LocalModelPreparationRecipe(
+        model_id="model-from-another-repository",
+        adapter_id=f"dar-pattern:{loader_profile.profile_id}",
+        artifacts=artifacts,
+        transformation=None,
+        runner_id="transformers-generate-v1",
+        loader_profile=loader_profile,
+    )
+    paths = {
+        artifact.role: tmp_path / artifact.group / artifact.filename
+        for artifact in artifacts
+    }
+    loader_calls: list[tuple[Path, Path | None]] = []
+
+    class Backend:
+        processor = object()
+
+        def generate_packed(self, _inputs: object, **_kwargs: object) -> GeneratedText:
+            return GeneratedText("causal response", False, generated_tokens=2)
+
+    def load_backend(base: Path, adapter: Path | None) -> Backend:
+        loader_calls.append((base, adapter))
+        return Backend()
+
+    runner = TransformersGenerateRunner(
+        PreparedArtifactSet(recipe, paths),
+        dependency_loader=load_backend,
+    )
+
+    result = runner.generate(
+        PackedModelInput({"input_ids": SimpleNamespace(shape=(1, 4))}),
+        max_new_tokens=8,
+    )
+
+    assert result == "causal response"
+    assert loader_calls == [
+        (
+            paths[groups.get("model", groups.get("base"))[0]].parent,
+            None if "adapter" not in groups else paths[groups["adapter"][0]].parent,
+        )
+    ]
+
+
+def test_causal_packed_adapter_generates_without_multimodal_capability(
+    tmp_path: Path,
+) -> None:
+    from dynamic_agent_runner.workflow_host.transformers_peft_model import (
+        GeneratedText,
+        PackedModelInput,
+        TransformersPeftPackedInputAdapter,
+        TransformersGenerateRunner,
+    )
+
+    profile = TRANSFORMERS_CAUSAL_LM_V1
+    artifacts = tuple(
+        LocalModelArtifact(
+            role=role,
+            repo_id="org/model",
+            revision="a" * 40,
+            filename=f"{role}.safetensors" if "weight" in role else f"{role}.json",
+            sha256="b" * 64,
+            group="model",
+        )
+        for role in ("model_config", "model_weights", "model_tokenizer")
+    )
+    recipe = LocalModelPreparationRecipe(
+        model_id="standalone-model",
+        adapter_id="dar-pattern:transformers-causal-lm-v1",
+        artifacts=artifacts,
+        transformation=None,
+        runner_id="transformers-generate-v1",
+        loader_profile=profile,
+    )
+    prepared = PreparedArtifactSet(
+        recipe,
+        {item.role: tmp_path / item.group / item.filename for item in artifacts},
+    )
+    packed = PackedModelInput({"input_ids": SimpleNamespace(shape=(1, 3))})
+
+    class Converter:
+        def pack(self, **_kwargs: object) -> PackedModelInput:
+            return packed
+
+    class Backend:
+        processor = object()
+
+        def generate_packed(
+            self, _packed: object, *, max_new_tokens: int, **_kwargs: object
+        ) -> GeneratedText:
+            assert max_new_tokens == 4
+            return GeneratedText("answer", False, generated_tokens=1)
+
+    runner = TransformersGenerateRunner(
+        prepared,
+        dependency_loader=lambda _base, _adapter: Backend(),
+        processor_loader=lambda _base: object(),
+    )
+
+    adapter = _bound_packed_adapter(
+        prepared,
+        converter=Converter(),
+        runner=runner,
+        budget=_generation_budget(max_continuations=0),
+    )
+    assert isinstance(adapter, TransformersPeftPackedInputAdapter)
+    adapter.bind_sealed_payload(content=b"workflow input")
+
+    response = adapter.create_response(
+        build_openai_request(
+            model=recipe.model_id,
+            messages=[OpenAIMessage("user", "hello")],
+            max_tokens=4,
+        )
+    )
+
+    assert response.content == "answer"
+    assert adapter.capabilities["multimodal_input"] is False
 
 
 def test_deferred_adapter_exposes_the_converter_payload_contract(
@@ -2686,6 +2857,74 @@ def test_default_loader_uses_only_local_nonremote_framework_arguments(
     assert calls[2][2]["local_files_only"] is True
 
 
+@pytest.mark.parametrize(
+    ("profile", "with_adapter"),
+    (
+        ("transformers-causal-lm-v1", False),
+        ("transformers-causal-lm-peft-v1", True),
+    ),
+)
+def test_causal_default_loader_uses_local_tokenizer_and_disables_remote_code(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    profile: str,
+    with_adapter: bool,
+) -> None:
+    import dynamic_agent_runner.workflow_host.transformers_peft_model as runner
+
+    calls: list[tuple[str, object, dict[str, object]]] = []
+
+    class Tokenizer:
+        @classmethod
+        def from_pretrained(cls, path: Path, **kwargs: object) -> object:
+            calls.append(("tokenizer", path, kwargs))
+            return object()
+
+    class Model:
+        @classmethod
+        def from_pretrained(cls, path: Path, **kwargs: object) -> object:
+            calls.append(("model", path, kwargs))
+            return object()
+
+    class Peft:
+        @classmethod
+        def from_pretrained(cls, model: object, path: Path, **kwargs: object) -> object:
+            calls.append(("adapter", path, {"model": model, **kwargs}))
+            return object()
+
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        SimpleNamespace(AutoModelForCausalLM=Model, AutoTokenizer=Tokenizer),
+    )
+    monkeypatch.setitem(sys.modules, "peft", SimpleNamespace(PeftModel=Peft))
+    monkeypatch.setattr(runner, "_mps_available", lambda: False)
+    base = tmp_path / "base"
+    adapter = tmp_path / "adapter" if with_adapter else None
+
+    runner._load_default_backend(base, adapter, loader_profile=profile)
+
+    assert calls[0] == (
+        "tokenizer",
+        base,
+        {"local_files_only": True, "trust_remote_code": False},
+    )
+    assert calls[1] == (
+        "model",
+        base,
+        {
+            "local_files_only": True,
+            "trust_remote_code": False,
+            "device_map": "auto",
+            "torch_dtype": "auto",
+        },
+    )
+    assert (calls[-1][0] == "adapter") is with_adapter
+    if with_adapter:
+        assert calls[-1][1] == adapter
+        assert calls[-1][2]["local_files_only"] is True
+
+
 def test_default_loader_attaches_peft_before_placing_the_complete_model_on_mps(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -2755,7 +2994,9 @@ def test_default_loader_attaches_peft_before_placing_the_complete_model_on_mps(
 
 
 def test_mps_loader_targets_wrapped_model_device_for_generation(  # noqa: C901
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    fake_torch_inference_mode: None,
 ) -> None:
     import dynamic_agent_runner.workflow_host.transformers_peft_model as runner
 
@@ -2985,7 +3226,9 @@ def test_generic_runner_rejects_an_invalid_closure_before_loading(
     assert loader_called is False
 
 
-def test_loaded_backend_uses_deterministic_template_and_decodes_only_suffix() -> None:
+def test_loaded_backend_uses_deterministic_template_and_decodes_only_suffix(
+    fake_torch_inference_mode: None,
+) -> None:
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         _LoadedTransformersPeftBackend,
     )
@@ -3047,6 +3290,7 @@ def test_loaded_backend_uses_deterministic_template_and_decodes_only_suffix() ->
 
 def test_loaded_backend_adds_json_prefix_filter_only_for_json_mode(  # noqa: C901
     monkeypatch: pytest.MonkeyPatch,
+    fake_torch_inference_mode: None,
 ) -> None:
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         _LoadedTransformersPeftBackend,
@@ -3131,7 +3375,9 @@ def test_loaded_backend_adds_json_prefix_filter_only_for_json_mode(  # noqa: C90
     ) == [1, 2]
 
 
-def test_loaded_backend_generates_from_private_packed_inputs() -> None:
+def test_loaded_backend_generates_from_private_packed_inputs(
+    fake_torch_inference_mode: None,
+) -> None:
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         _LoadedTransformersPeftBackend,
     )
@@ -3172,7 +3418,9 @@ def test_loaded_backend_generates_from_private_packed_inputs() -> None:
     assert calls["slice"] == (slice(None), slice(3, None))
 
 
-def test_loaded_backend_reports_when_generation_reaches_its_token_ceiling() -> None:
+def test_loaded_backend_reports_when_generation_reaches_its_token_ceiling(
+    fake_torch_inference_mode: None,
+) -> None:
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         _LoadedTransformersPeftBackend,
     )
@@ -3260,7 +3508,9 @@ def test_generic_runner_clears_sealed_image_after_backend_failures(
     assert adapter._sealed_image is None
 
 
-def test_loaded_backend_rejects_empty_generated_output() -> None:
+def test_loaded_backend_rejects_empty_generated_output(
+    fake_torch_inference_mode: None,
+) -> None:
     from dynamic_agent_runner.workflow_host.transformers_peft_model import (
         _LoadedTransformersPeftBackend,
     )

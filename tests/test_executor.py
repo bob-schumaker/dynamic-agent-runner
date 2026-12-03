@@ -9,6 +9,7 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 from typing import Any
 
@@ -36,16 +37,6 @@ from dynamic_agent_runner.decision_models import (
     DecisionModelScore,
     DecisionMode,
     DecisionModelUse,
-)
-from dynamic_agent_runner.workflow_host.jevstyle_decision_adapter import (
-    JEVSTYLE_V3_GGUF_PROFILE,
-    JevStyleBackend,
-    JevStyleMachineConfiguration,
-    JevStyleModelCandidate,
-    load_jevstyle_v3_binding,
-)
-from dynamic_agent_runner.workflow_host.model_execution_binding import (
-    ModelExecutionBinding,
 )
 from dynamic_agent_runner.errors import (
     EmbeddingResultError,
@@ -540,38 +531,6 @@ def decision_binding(
     )
 
 
-def _jevstyle_test_binding(
-    engine: object, *, limits: DecisionExecutionLimits | None = None
-) -> DecisionModelBinding:
-    execution_binding = ModelExecutionBinding(
-        logical_model_id=JEVSTYLE_V3_GGUF_PROFILE.identity.model_id,
-        runner_contract_id="jevstyle-gguf-v1",
-        runner_contract_version="1",
-        loader_profile_contract_id="jevstyle-gguf-loader-v1",
-        loader_profile_contract_version="1",
-        material_lock_digest="a" * 64,
-        capability_requirements_digest="b" * 64,
-        runner_capability_id="jevstyle-gguf-runner-v1",
-        runner_capability_version="1",
-        runner_capability_digest="c" * 64,
-    )
-    candidate = JevStyleModelCandidate(
-        backend=JevStyleBackend.GGUF,
-        profile=JEVSTYLE_V3_GGUF_PROFILE,
-        execution_binding=execution_binding,
-        materials_admitted=True,
-        resource_admitted=True,
-        load_engine=lambda _binding: engine,
-    )
-    selected = load_jevstyle_v3_binding(
-        JevStyleMachineConfiguration("darwin", "arm64", False), (candidate,)
-    )
-    return DecisionModelBinding(
-        profile=selected.profile,
-        adapter=selected.adapter,
-        execution_limits=limits or DecisionExecutionLimits(),
-        permitted_uses=selected.permitted_uses,
-    )
 
 
 def retention_scoring_binding(
@@ -693,7 +652,9 @@ def test_scores_decision_step_routes_argmax_and_resolves_ties_by_option_order() 
     assert result.final_result == "left result"
 
 
-def test_scores_threshold_routes_probability_and_noul_routes_no_below_threshold() -> None:
+def test_scores_threshold_routes_probability_and_noul_routes_no_below_threshold() -> (
+    None
+):
     class Adapter:
         def __init__(self, yes_probability: float) -> None:
             self.yes_probability = yes_probability
@@ -733,7 +694,9 @@ def test_scores_threshold_routes_probability_and_noul_routes_no_below_threshold(
         assert result.final_result == expected
 
 
-def test_scores_threshold_abstention_uses_explicit_edge_and_rejects_mismatched_semantics() -> None:
+def test_scores_threshold_abstention_uses_explicit_edge_and_rejects_mismatched_semantics() -> (
+    None
+):
     class Adapter:
         def __init__(self, semantics: str) -> None:
             self.semantics = semantics
@@ -786,83 +749,10 @@ def test_scores_threshold_abstention_uses_explicit_edge_and_rejects_mismatched_s
     assert result.final_result == "abstained"
 
 
-def test_jevstyle_binding_runs_through_the_workflow_decision_host() -> None:
-    class Engine:
-        def decide(self, _state: object, _question: object) -> dict[str, object]:
-            return {
-                "answer": "right",
-                "probabilities": {"left": 0.1, "right": 0.9},
-            }
-
-    binding = _jevstyle_test_binding(Engine())
-    profile_id = binding.profile.identity.profile_id
-    result = execute_workflow(
-        decision_workflow(profile_id),
-        prompt="choose the right branch",
-        model_adapter=make_adapter([{"id": "final", "output_text": "selected"}]),
-        decision_model_bindings={profile_id: binding},
-    )
-
-    assert result.final_result == "selected"
-    assert [execution.node_id for execution in result.state.executions] == [
-        "decide",
-        "right",
-    ]
 
 
-@pytest.mark.parametrize(
-    ("limits", "message"),
-    [
-        (DecisionExecutionLimits(max_input_bytes=1), "bounded request"),
-        (DecisionExecutionLimits(deadline_monotonic=0.0), "deadline"),
-        (
-            DecisionExecutionLimits(cancellation=SimpleNamespace(cancelled=True)),
-            "cancelled",
-        ),
-    ],
-)
-def test_jevstyle_binding_obeys_workflow_host_limits(
-    limits: DecisionExecutionLimits, message: str
-) -> None:
-    class Engine:
-        calls = 0
-
-        def decide(self, _state: object, _question: object) -> dict[str, object]:
-            self.calls += 1
-            raise AssertionError("host-rejected request reached the model")
-
-    engine = Engine()
-    binding = _jevstyle_test_binding(engine, limits=limits)
-    profile_id = binding.profile.identity.profile_id
-
-    with pytest.raises(WorkflowExecutionError, match=message):
-        execute_workflow(
-            decision_workflow(profile_id),
-            prompt="private decision context",
-            model_adapter=make_adapter([{"id": "final", "output_text": "unused"}]),
-            decision_model_bindings={profile_id: binding},
-        )
-
-    assert engine.calls == 0
 
 
-def test_jevstyle_engine_errors_are_redacted_by_the_workflow_host() -> None:
-    class Engine:
-        def decide(self, _state: object, _question: object) -> dict[str, object]:
-            raise RuntimeError("private model payload")
-
-    binding = _jevstyle_test_binding(Engine())
-    profile_id = binding.profile.identity.profile_id
-
-    with pytest.raises(WorkflowExecutionError, match="adapter failed") as error:
-        execute_workflow(
-            decision_workflow(profile_id),
-            prompt="private decision context",
-            model_adapter=make_adapter([{"id": "final", "output_text": "unused"}]),
-            decision_model_bindings={profile_id: binding},
-        )
-
-    assert "private model payload" not in str(error.value)
 
 
 def test_decision_model_step_rejects_retention_only_binding_before_inference() -> None:
@@ -1312,6 +1202,54 @@ def test_decision_model_lifecycle_limits_block_inference(
             },
         )
     assert not adapter.called
+
+
+def test_decision_model_discards_sync_result_if_cancelled_during_call() -> None:
+    cancellation = SimpleNamespace(cancelled=False)
+
+    class Adapter:
+        def decide(self, _request: object) -> DecisionModelResult:
+            cancellation.cancelled = True
+            return DecisionModelResult(
+                decision_binding(self).profile.identity,
+                (DecisionModelResultItem("route-choice", choice="left"),),
+            )
+
+    with pytest.raises(WorkflowExecutionError, match="cancelled"):
+        execute_workflow(
+            decision_workflow(),
+            prompt="Pick",
+            decision_model_bindings={
+                "local.test.v1": decision_binding(
+                    Adapter(),
+                    limits=DecisionExecutionLimits(cancellation=cancellation),
+                )
+            },
+        )
+
+
+def test_decision_model_discards_sync_result_if_deadline_expires_during_call() -> None:
+    class Adapter:
+        def decide(self, _request: object) -> DecisionModelResult:
+            time.sleep(0.02)
+            return DecisionModelResult(
+                decision_binding(self).profile.identity,
+                (DecisionModelResultItem("route-choice", choice="left"),),
+            )
+
+    with pytest.raises(WorkflowExecutionError, match="deadline"):
+        execute_workflow(
+            decision_workflow(),
+            prompt="Pick",
+            decision_model_bindings={
+                "local.test.v1": decision_binding(
+                    Adapter(),
+                    limits=DecisionExecutionLimits(
+                        deadline_monotonic=time.monotonic() + 0.01
+                    ),
+                )
+            },
+        )
 
 
 def test_decision_model_adapter_and_result_failures_are_redacted() -> None:
@@ -6259,124 +6197,6 @@ def test_execute_workflow_runs_injected_mlx_tool_call_through_registry(
     ]
     assert len(tool_loop_events) == 1
     assert tool_loop_events[0].payload["tool_id"] == "search_repo"
-
-
-@pytest.mark.parametrize("asynchronous", [False, True])
-def test_execute_workflow_runs_pinned_qwen3_tool_call_through_registry(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    asynchronous: bool,
-) -> None:
-    from dynamic_agent_runner import (
-        PINNED_QWEN3_MLX_MODEL_ID,
-        create_qwen3_mlx_local_adapter,
-        create_qwen3_mlx_local_async_adapter,
-    )
-
-    class Tokenizer:
-        def __init__(self) -> None:
-            self.conversations: list[list[dict[str, object]]] = []
-
-        def apply_chat_template(
-            self,
-            conversation: list[dict[str, object]],
-            *,
-            tools: list[dict[str, object]] | None = None,
-            add_generation_prompt: bool,
-            tokenize: bool,
-        ) -> str:
-            assert tools is not None
-            assert add_generation_prompt is True
-            assert tokenize is False
-            self.conversations.append(conversation)
-            return "<native-qwen3-prompt>"
-
-    model_path = tmp_path / "mlx-model"
-    model_path.mkdir()
-    (model_path / "config.json").write_text("{}", encoding="utf-8")
-    (model_path / "tokenizer.model").write_text("", encoding="utf-8")
-    (model_path / "weights.npz").write_bytes(b"")
-    generations = [
-        '<tool_call>{"name":"search_repo","arguments":{"query":"agents"}}</tool_call>',
-        "final answer",
-    ]
-    monkeypatch.setitem(
-        sys.modules,
-        "mlx_lm",
-        SimpleNamespace(generate=lambda *_args, **_kwargs: generations.pop(0)),
-    )
-    tokenizer = Tokenizer()
-    factory = (
-        create_qwen3_mlx_local_async_adapter
-        if asynchronous
-        else create_qwen3_mlx_local_adapter
-    )
-    adapter = factory(
-        MLXLocalModelConfig(
-            model_aliases=("qwen3",),
-            model_path=model_path,
-            expected_model_id=PINNED_QWEN3_MLX_MODEL_ID,
-        ),
-        model=object(),
-        tokenizer=tokenizer,
-        platform_system=lambda: "Darwin",
-    )
-    handler_calls: list[object] = []
-    registry = InMemoryToolRegistry(
-        [
-            RegisteredTool(
-                ToolDefinition.from_mapping(
-                    {
-                        "id": "search_repo",
-                        "input_schema": {
-                            "type": "object",
-                            "properties": {"query": {"type": "string"}},
-                            "required": ["query"],
-                        },
-                    }
-                ),
-                lambda arguments: (
-                    handler_calls.append(arguments)
-                    or ToolResult(
-                        tool_id="search_repo",
-                        success=True,
-                        output={"raw": "secret raw"},
-                        model_output={"summary": "agents found"},
-                    )
-                ),
-            )
-        ]
-    )
-    workflow = loop_tool_workflow(execution_policy_extra={"model": "qwen3"})
-
-    if asynchronous:
-        result = asyncio.run(
-            execute_workflow_async(
-                workflow,
-                prompt="How?",
-                tool_registry=registry,
-                model_adapter=adapter,
-            )
-        )
-    else:
-        result = execute_workflow(
-            workflow,
-            prompt="How?",
-            tool_registry=registry,
-            model_adapter=adapter,
-        )
-
-    assert result.final_result == "final answer"
-    assert handler_calls == [{"query": "agents"}]
-    assistant_call, tool_result = tokenizer.conversations[1][-2:]
-    assert assistant_call["role"] == "assistant"
-    assert assistant_call["tool_calls"][0]["function"] == {
-        "name": "search_repo",
-        "arguments": '{"query":"agents"}',
-    }
-    assert tool_result["role"] == "tool"
-    assert tool_result["name"] == "search_repo"
-    assert tool_result["content"] == '{"summary": "agents found"}'
 
 
 def test_execute_workflow_awaits_adapter_returning_awaitable_response() -> None:

@@ -86,3 +86,24 @@
 T1–T5.4 require test-first implementation. T4.2 and T5.5 are intentionally
 separate: they download multi-gigabyte artifacts and handle real image/model
 execution.
+
+## T6 — Pattern-selected causal-LM runtimes
+
+Implementation is tracked by
+`specs/host-model-adapter-composition/tasks.md`; these rows keep runtime
+obligations visible alongside the existing one-image contract.
+
+- [x] T6.1 [tests, RED] Prove standalone causal-LM and causal-LM-plus-PEFT
+  patterns select exact DAR-owned runner/profile pairs without model or adapter
+  identity allowlists.
+- [x] T6.2 [implementation] Add text-only causal-LM and causal-LM-plus-PEFT
+  loading with `local_files_only=True`, `trust_remote_code=False`, and the
+  selected verified material group paths.
+- [x] T6.3 [tests, GREEN] Prove standard profile failures occur before model
+  import/ingress and that generation limits, cleanup, tracing, and normalized
+  response behavior remain under DAR control.
+- [x] T6.4 [integration] Exercise the new profiles from a locally installed
+  DAR wheel using fake model dependencies; do not require a live Hub or model.
+  Evidence: `host-model-adapter-composition` T3.4 records 113 focused installed-
+  wheel execution-binding, runner, local-model-runner, and profile tests; T4.3
+  records the full local validation matrix. No live Hub or model was used.

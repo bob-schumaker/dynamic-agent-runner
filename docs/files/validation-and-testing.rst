@@ -90,13 +90,13 @@ last three states never execute.
 Each receipt binds its profile digest, adapter identity, package/material lock,
 and every required descriptor or converter digest. Evidence for one cell cannot
 establish support for another adapter, package revision, material closure, or
-host. Synthetic Fastmail, embedding, structured-output, stateful-context, and
-tool-pack rows use controlled local collaborators. The floorplan MPS completion
-route is separately operator-gated and emits only bounded redacted evidence.
+host. Synthetic embedding, structured-output, stateful-context, and
+tool-pack rows use controlled local collaborators. Floorplan MPS completion
+probes and their redacted receipts are maintained in the examples repository.
 
-One authorized floorplan receipt is recorded. No Fastmail live receipt is
-recorded; a future Fastmail probe requires a new explicit authorization and its
-own redacted receipt.
+Fastmail's accepted read-only receipts are maintained in the examples-owned
+triage corpus. Every future Fastmail probe requires new explicit authorization
+and its own redacted receipt.
 
 .. header2:: Manually gated live model-interface matrix
 

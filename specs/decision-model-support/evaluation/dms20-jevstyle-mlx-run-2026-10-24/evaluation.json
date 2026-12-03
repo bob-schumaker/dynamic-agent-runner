@@ -1,0 +1,415 @@
+{
+  "candidates": {
+    "jev-style-08b-v3-mlx-8bit": {
+      "calibration": {
+        "macro_multiclass_brier": 0.4595255541046229,
+        "n": 684,
+        "status": "available; raw outputs only, calibration not fitted",
+        "top_label_ece_10_bins": 0.10740916590711502
+      },
+      "canonical": {
+        "accuracy": 0.6666666666666666,
+        "by_category": {
+          "composition_holdout": {
+            "accuracy": 0.5104166666666666,
+            "correct": 49,
+            "total": 96
+          },
+          "emotion": {
+            "accuracy": 0.9310344827586207,
+            "correct": 108,
+            "total": 116
+          },
+          "legacy_holdout": {
+            "accuracy": 0.5,
+            "correct": 40,
+            "total": 80
+          },
+          "mmlu": {
+            "accuracy": 0.4224137931034483,
+            "correct": 49,
+            "total": 116
+          },
+          "paws": {
+            "accuracy": 0.575,
+            "correct": 46,
+            "total": 80
+          },
+          "qnli": {
+            "accuracy": 0.75,
+            "correct": 60,
+            "total": 80
+          },
+          "sciq": {
+            "accuracy": 0.896551724137931,
+            "correct": 104,
+            "total": 116
+          }
+        },
+        "correct": 456,
+        "macro_accuracy": 0.6550595238095237,
+        "macro_accuracy_bootstrap_95": {
+          "lower": 0.620812551313629,
+          "upper": 0.6875728653530377
+        },
+        "status_counts": {
+          "ok": 684
+        },
+        "total": 684
+      },
+      "option_order": {
+        "choice_flips": 34,
+        "flip_rate": 0.049707602339181284,
+        "paired_valid_items": 684
+      },
+      "reversed": {
+        "accuracy": 0.6769005847953217,
+        "by_category": {
+          "composition_holdout": {
+            "accuracy": 0.5104166666666666,
+            "correct": 49,
+            "total": 96
+          },
+          "emotion": {
+            "accuracy": 0.9310344827586207,
+            "correct": 108,
+            "total": 116
+          },
+          "legacy_holdout": {
+            "accuracy": 0.5,
+            "correct": 40,
+            "total": 80
+          },
+          "mmlu": {
+            "accuracy": 0.45689655172413796,
+            "correct": 53,
+            "total": 116
+          },
+          "paws": {
+            "accuracy": 0.575,
+            "correct": 46,
+            "total": 80
+          },
+          "qnli": {
+            "accuracy": 0.775,
+            "correct": 62,
+            "total": 80
+          },
+          "sciq": {
+            "accuracy": 0.9051724137931034,
+            "correct": 105,
+            "total": 116
+          }
+        },
+        "correct": 463,
+        "macro_accuracy": 0.6647885878489327,
+        "status_counts": {
+          "ok": 684
+        },
+        "total": 684
+      }
+    },
+    "jev-style-2b-v3-mlx-8bit": {
+      "calibration": {
+        "macro_multiclass_brier": 0.3482230251380955,
+        "n": 684,
+        "status": "available; raw outputs only, calibration not fitted",
+        "top_label_ece_10_bins": 0.06798505489388999
+      },
+      "canonical": {
+        "accuracy": 0.7426900584795322,
+        "by_category": {
+          "composition_holdout": {
+            "accuracy": 0.75,
+            "correct": 72,
+            "total": 96
+          },
+          "emotion": {
+            "accuracy": 0.5603448275862069,
+            "correct": 65,
+            "total": 116
+          },
+          "legacy_holdout": {
+            "accuracy": 0.875,
+            "correct": 70,
+            "total": 80
+          },
+          "mmlu": {
+            "accuracy": 0.5775862068965517,
+            "correct": 67,
+            "total": 116
+          },
+          "paws": {
+            "accuracy": 0.6875,
+            "correct": 55,
+            "total": 80
+          },
+          "qnli": {
+            "accuracy": 0.85,
+            "correct": 68,
+            "total": 80
+          },
+          "sciq": {
+            "accuracy": 0.9568965517241379,
+            "correct": 111,
+            "total": 116
+          }
+        },
+        "correct": 508,
+        "macro_accuracy": 0.7510467980295567,
+        "macro_accuracy_bootstrap_95": {
+          "lower": 0.7195094417077176,
+          "upper": 0.7816812910509031
+        },
+        "status_counts": {
+          "ok": 684
+        },
+        "total": 684
+      },
+      "option_order": {
+        "choice_flips": 40,
+        "flip_rate": 0.05847953216374269,
+        "paired_valid_items": 684
+      },
+      "reversed": {
+        "accuracy": 0.7397660818713451,
+        "by_category": {
+          "composition_holdout": {
+            "accuracy": 0.7604166666666666,
+            "correct": 73,
+            "total": 96
+          },
+          "emotion": {
+            "accuracy": 0.5172413793103449,
+            "correct": 60,
+            "total": 116
+          },
+          "legacy_holdout": {
+            "accuracy": 0.8875,
+            "correct": 71,
+            "total": 80
+          },
+          "mmlu": {
+            "accuracy": 0.5603448275862069,
+            "correct": 65,
+            "total": 116
+          },
+          "paws": {
+            "accuracy": 0.7125,
+            "correct": 57,
+            "total": 80
+          },
+          "qnli": {
+            "accuracy": 0.8625,
+            "correct": 69,
+            "total": 80
+          },
+          "sciq": {
+            "accuracy": 0.9568965517241379,
+            "correct": 111,
+            "total": 116
+          }
+        },
+        "correct": 506,
+        "macro_accuracy": 0.7510570607553365,
+        "status_counts": {
+          "ok": 684
+        },
+        "total": 684
+      }
+    },
+    "jev-style-2b-v3-mlx-bf16": {
+      "calibration": {
+        "macro_multiclass_brier": 0.3478604396901043,
+        "n": 684,
+        "status": "available; raw outputs only, calibration not fitted",
+        "top_label_ece_10_bins": 0.06605965356586581
+      },
+      "canonical": {
+        "accuracy": 0.7441520467836257,
+        "by_category": {
+          "composition_holdout": {
+            "accuracy": 0.7395833333333334,
+            "correct": 71,
+            "total": 96
+          },
+          "emotion": {
+            "accuracy": 0.5689655172413793,
+            "correct": 66,
+            "total": 116
+          },
+          "legacy_holdout": {
+            "accuracy": 0.875,
+            "correct": 70,
+            "total": 80
+          },
+          "mmlu": {
+            "accuracy": 0.5862068965517241,
+            "correct": 68,
+            "total": 116
+          },
+          "paws": {
+            "accuracy": 0.6875,
+            "correct": 55,
+            "total": 80
+          },
+          "qnli": {
+            "accuracy": 0.85,
+            "correct": 68,
+            "total": 80
+          },
+          "sciq": {
+            "accuracy": 0.9568965517241379,
+            "correct": 111,
+            "total": 116
+          }
+        },
+        "correct": 509,
+        "macro_accuracy": 0.7520217569786535,
+        "macro_accuracy_bootstrap_95": {
+          "lower": 0.7203199404761904,
+          "upper": 0.7827906917077175
+        },
+        "status_counts": {
+          "ok": 684
+        },
+        "total": 684
+      },
+      "option_order": {
+        "choice_flips": 40,
+        "flip_rate": 0.05847953216374269,
+        "paired_valid_items": 684
+      },
+      "reversed": {
+        "accuracy": 0.7412280701754386,
+        "by_category": {
+          "composition_holdout": {
+            "accuracy": 0.7604166666666666,
+            "correct": 73,
+            "total": 96
+          },
+          "emotion": {
+            "accuracy": 0.5258620689655172,
+            "correct": 61,
+            "total": 116
+          },
+          "legacy_holdout": {
+            "accuracy": 0.8875,
+            "correct": 71,
+            "total": 80
+          },
+          "mmlu": {
+            "accuracy": 0.5689655172413793,
+            "correct": 66,
+            "total": 116
+          },
+          "paws": {
+            "accuracy": 0.7125,
+            "correct": 57,
+            "total": 80
+          },
+          "qnli": {
+            "accuracy": 0.85,
+            "correct": 68,
+            "total": 80
+          },
+          "sciq": {
+            "accuracy": 0.9568965517241379,
+            "correct": 111,
+            "total": 116
+          }
+        },
+        "correct": 507,
+        "macro_accuracy": 0.7517344006568144,
+        "status_counts": {
+          "ok": 684
+        },
+        "total": 684
+      }
+    }
+  },
+  "paired_bootstrap": {
+    "jev-style-08b-v3-mlx-8bit_vs_jev-style-2b-v3-mlx-8bit": {
+      "bootstrap_95": {
+        "lower": -0.1340119560755337,
+        "upper": -0.058915486453202125
+      },
+      "macro_accuracy_difference": -0.09598727422003295
+    },
+    "jev-style-08b-v3-mlx-8bit_vs_jev-style-2b-v3-mlx-bf16": {
+      "bootstrap_95": {
+        "lower": -0.13503745894909677,
+        "upper": -0.05981988916256151
+      },
+      "macro_accuracy_difference": -0.09696223316912977
+    },
+    "jev-style-2b-v3-mlx-8bit_vs_jev-style-08b-v3-mlx-8bit": {
+      "bootstrap_95": {
+        "lower": 0.05891548645320208,
+        "upper": 0.13401195607553368
+      },
+      "macro_accuracy_difference": 0.09598727422003295
+    },
+    "jev-style-2b-v3-mlx-8bit_vs_jev-style-2b-v3-mlx-bf16": {
+      "bootstrap_95": {
+        "lower": -0.0049261083743843415,
+        "upper": 0.003232758620689724
+      },
+      "macro_accuracy_difference": -0.0009749589490968269
+    },
+    "jev-style-2b-v3-mlx-bf16_vs_jev-style-08b-v3-mlx-8bit": {
+      "bootstrap_95": {
+        "lower": 0.05981988916256148,
+        "upper": 0.13503745894909677
+      },
+      "macro_accuracy_difference": 0.09696223316912977
+    },
+    "jev-style-2b-v3-mlx-bf16_vs_jev-style-2b-v3-mlx-8bit": {
+      "bootstrap_95": {
+        "lower": -0.003232758620689724,
+        "upper": 0.0049261083743843415
+      },
+      "macro_accuracy_difference": 0.0009749589490968269
+    }
+  },
+  "protocol": {
+    "bootstrap_resamples": 10000,
+    "bootstrap_seed": 14,
+    "bootstrap_stratification": "item IDs sampled with replacement within task; shared samples across candidates",
+    "common_probability_item_count": 684,
+    "invalid_missing_and_abstaining_are_incorrect": true,
+    "item_count": 684,
+    "option_orders": [
+      "canonical",
+      "reversed"
+    ],
+    "point_leader": "jev-style-2b-v3-mlx-bf16",
+    "primary_metric": "equally weighted macro accuracy on canonical option order",
+    "task_categories": [
+      "composition_holdout",
+      "emotion",
+      "legacy_holdout",
+      "mmlu",
+      "paws",
+      "qnli",
+      "sciq"
+    ]
+  },
+  "ranking": [
+    {
+      "candidate": "jev-style-2b-v3-mlx-bf16",
+      "macro_accuracy": 0.7520217569786535,
+      "rank": 1
+    },
+    {
+      "candidate": "jev-style-2b-v3-mlx-8bit",
+      "macro_accuracy": 0.7510467980295567,
+      "rank": 2
+    },
+    {
+      "candidate": "jev-style-08b-v3-mlx-8bit",
+      "macro_accuracy": 0.6550595238095237,
+      "rank": 3
+    }
+  ]
+}

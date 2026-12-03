@@ -7,10 +7,56 @@ from collections.abc import Mapping
 import shlex
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 
 
 class M44CleanCodexError(ValueError):
     """Raised when a clean Codex acceptance actor cannot be prepared."""
+
+
+def prepare_dar_package_runtime(
+    *, wheel: Path, destination: Path, environment: Mapping[str, str]
+) -> Path:
+    """Install the wheel without network access into an isolated runtime."""
+
+    for path, label in ((wheel, "wheel"), (destination, "runtime destination")):
+        _absolute_not_symlink(path, label)
+    if not wheel.is_file() or destination.exists():
+        raise M44CleanCodexError("DAR runtime wheel is invalid")
+    python = destination / "bin" / "python"
+    dar_package = destination / "bin" / "dar-package"
+    try:
+        subprocess.run(
+            ["uv", "venv", "--python", sys.executable, str(destination)],
+            env=dict(environment),
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        subprocess.run(
+            [
+                "uv",
+                "pip",
+                "install",
+                "--no-deps",
+                "--offline",
+                "--python",
+                str(python),
+                str(wheel),
+            ],
+            env=dict(environment),
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        raise M44CleanCodexError(
+            "DAR runtime environment could not be prepared"
+        ) from error
+    if not dar_package.is_file():
+        raise M44CleanCodexError("DAR runtime console script is missing")
+    return dar_package
 
 
 def stage_dar_package(
@@ -19,6 +65,7 @@ def stage_dar_package(
     controller_socket: Path,
     destination: Path,
     allowed_commands: tuple[str, ...],
+    dar_package_executable: Path,
 ) -> Path:
     """Stage a command-limited actor launcher without controller state."""
 
@@ -28,6 +75,7 @@ def stage_dar_package(
         (destination, "DAR launcher destination"),
     ):
         _absolute_not_symlink(path, label)
+    _absolute_not_symlink(dar_package_executable, "DAR package executable")
     if (
         not wheel.is_file()
         or not controller_socket.is_socket()
@@ -35,16 +83,18 @@ def stage_dar_package(
         or destination.is_symlink()
         or not allowed_commands
         or set(allowed_commands) - _DAR_PACKAGE_COMMANDS
+        or not dar_package_executable.is_file()
     ):
         raise M44CleanCodexError("DAR launcher inputs are invalid")
     destination.mkdir(mode=0o700)
     launcher = destination / "dar-package"
     commands = "|".join(allowed_commands)
+    executable_command = "exec " + shlex.quote(str(dar_package_executable))
     launcher.write_text(
         "#!/bin/sh\n"
         f'case "$1" in {commands}) ;; *) exit 2 ;; esac\n'
-        "exec uv run --no-project --python 3.14 --with "
-        f"{shlex.quote(str(wheel))} dar-package --controller-proxy --socket "
+        + executable_command
+        + " --controller-proxy --socket "
         f'{shlex.quote(str(controller_socket))} "$@"\n',
         encoding="utf-8",
     )
@@ -71,6 +121,7 @@ def build_clean_codex_environment(
     state_root: Path,
     template_root: Path,
     inherited: Mapping[str, str],
+    runtime_site_packages: Path | None = None,
 ) -> dict[str, str]:
     """Return the allowlisted environment for one clean Codex process."""
 
@@ -88,7 +139,11 @@ def build_clean_codex_environment(
         wheel=wheel,
         template_root=template_root,
         inherited=inherited,
-        extra={},
+        extra=(
+            {"PYTHONPATH": str(runtime_site_packages)}
+            if runtime_site_packages is not None
+            else {}
+        ),
     )
 
 

@@ -1,0 +1,116 @@
+{
+  "approval_sha256": "229daa0e0fc905e1d56c58fdb0a25f0b3389b01f2f36a37924ab038f9323d3c3",
+  "corpus_manifest_sha256": "de2a00505e956a053a7e893e473410b8686a5da0335fc11e980e862e63c6042e",
+  "evaluated_at_utc": "2026-10-25T04:23:16.929425+00:00",
+  "evaluation_path": "dms20-jevstyle-mlx-run-2026-10-24/evaluation.json",
+  "evaluation_sha256": "6f5aba2e571ae6a2fab94eb5356867cf33b5cfca95381f2147d2cc1b5059b277",
+  "gold_label_sha256": "cc303cd2249030cde24814cf8790bd16736e1cc6c2bf22f8add5ae027bfff9ec",
+  "harness_files": [
+    {
+      "path": "tests/manual/run_dms20_jevstyle_mlx.py",
+      "sha256": "d08472e3d67db601df5315afe51a8505a3ae8224e1145c7f20c76a759f92b832"
+    },
+    {
+      "path": "tests/manual/run_dms20_transfer.py",
+      "sha256": "118eec7bc5f50b86b75f5ee8023f9174302e0b8e9a84f018d6adf46edcabb195"
+    },
+    {
+      "path": "scripts/evaluate_decision_transfer.py",
+      "sha256": "c92540a599754aeffc0b761852c49f0d01daa0e4953e9f012973deb46b94e3cd"
+    }
+  ],
+  "matrix_id": "dms20-jevstyle-mlx-2026-10-24",
+  "matrix_sha256": "8488da041c31cc941ffa6784770e398aa53ad885e12c688db16d10a6098aca74",
+  "normalized_input_sha256": "1db045914bcbc93bc4fe8bfca6e4e5e1eda505e5e258bb8ea923d99a19054148",
+  "raw_split_sha256": "ff374c49c6c9f15f8a56fb274b4a4857d20497eb8dd1ac07ce01560e682a5f2e",
+  "result_policy": "Local noncommercial comparative research only; no production admission or context-management claim.",
+  "rows": [
+    {
+      "candidate_id": "jev-style-2b-v3-mlx-bf16",
+      "canonical_macro_accuracy": 0.7520217569786535,
+      "category_accuracy": {
+        "composition_holdout": 0.7395833333333334,
+        "emotion": 0.5689655172413793,
+        "legacy_holdout": 0.875,
+        "mmlu": 0.5862068965517241,
+        "paws": 0.6875,
+        "qnli": 0.85,
+        "sciq": 0.9568965517241379
+      },
+      "failed_outputs": 0,
+      "item_count": 684,
+      "mean_prediction_latency_ms": 130.31155399842683,
+      "measurements_sha256": "5082c812d4226d099c8dc4eead20b6bf650f8c614218fe24ffc0c44132c59e59",
+      "model": {
+        "id": "chaoliangUNSW/Jev-Style-2B-Decision-v3-MLX",
+        "revision": "b86e4cbc6f420f5d7d1691299d62db272934ebf4"
+      },
+      "oversize_outputs": 0,
+      "peak_rss_bytes": 4221632512,
+      "precision": "bf16",
+      "prediction_count": 1368,
+      "predictions_path": "dms20-jevstyle-mlx-run-2026-10-24/jev-style-2b-v3-mlx-bf16/predictions.jsonl",
+      "predictions_sha256": "26caf8f8a446eb171366c528dcab1c3a48282cacae04b8e518198ae04f02f1c5",
+      "stage_receipt_sha256": "9ba36fccd4f9bd00f06dedb65f0218ae23673a51f6f57919fc3e256fef88d3eb"
+    },
+    {
+      "candidate_id": "jev-style-2b-v3-mlx-8bit",
+      "canonical_macro_accuracy": 0.7510467980295567,
+      "category_accuracy": {
+        "composition_holdout": 0.75,
+        "emotion": 0.5603448275862069,
+        "legacy_holdout": 0.875,
+        "mmlu": 0.5775862068965517,
+        "paws": 0.6875,
+        "qnli": 0.85,
+        "sciq": 0.9568965517241379
+      },
+      "failed_outputs": 0,
+      "item_count": 684,
+      "mean_prediction_latency_ms": 121.56099533612502,
+      "measurements_sha256": "73ea20052cb092704fef50d49316afd48d6e9b889425485bf021e4a789af441f",
+      "model": {
+        "id": "chaoliangUNSW/Jev-Style-2B-Decision-v3-MLX",
+        "revision": "b86e4cbc6f420f5d7d1691299d62db272934ebf4"
+      },
+      "oversize_outputs": 0,
+      "peak_rss_bytes": 2458910720,
+      "precision": "8bit",
+      "prediction_count": 1368,
+      "predictions_path": "dms20-jevstyle-mlx-run-2026-10-24/jev-style-2b-v3-mlx-8bit/predictions.jsonl",
+      "predictions_sha256": "f9eff6a72c5c1641577d27410bfbf16e25f1668ff279a6665336b5f7d5ff8d03",
+      "stage_receipt_sha256": "73e2f4450d8c63907762100387ef5e8181b27c06da75a589d373b4c2f8830ac3"
+    },
+    {
+      "candidate_id": "jev-style-08b-v3-mlx-8bit",
+      "canonical_macro_accuracy": 0.6550595238095237,
+      "category_accuracy": {
+        "composition_holdout": 0.5104166666666666,
+        "emotion": 0.9310344827586207,
+        "legacy_holdout": 0.5,
+        "mmlu": 0.4224137931034483,
+        "paws": 0.575,
+        "qnli": 0.75,
+        "sciq": 0.896551724137931
+      },
+      "failed_outputs": 0,
+      "item_count": 684,
+      "mean_prediction_latency_ms": 56.53582252265902,
+      "measurements_sha256": "b6de1065ec1c038515aa9f7830be267e7af746fa2ea0891d62665630a4747e75",
+      "model": {
+        "id": "chaoliangUNSW/Jev-Style-0.8B-Decision-v3-MLX",
+        "revision": "1235ccd1c95d5228a07616cd7e323c9e0532c1dc"
+      },
+      "oversize_outputs": 0,
+      "peak_rss_bytes": 1262059520,
+      "precision": "8bit",
+      "prediction_count": 1368,
+      "predictions_path": "dms20-jevstyle-mlx-run-2026-10-24/jev-style-08b-v3-mlx-8bit/predictions.jsonl",
+      "predictions_sha256": "fe66c9df07ce292c008e515946717669dab82a4495f3c9366b1e67b1e1c63fd8",
+      "stage_receipt_sha256": "7f6d429605e0c7e1a47621183616c280dbbe10745d58df4d40268c39fc876d89"
+    }
+  ],
+  "runtime_lock_path": "jevstyle-mlx-runtime/poetry.lock",
+  "runtime_lock_sha256": "8e50ab3a48cc4b0b6896cf8241b111d1619d50af41982257970dfb7689d4078d",
+  "upstream_manifest_sha256": "31677c2256b406222e7d94ffdc0a02a70ce05746b9efe307876024c4e77291d1"
+}

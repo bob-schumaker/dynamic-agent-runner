@@ -8,6 +8,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 import shutil
+from zipfile import ZipFile
 
 import pytest
 from dynamic_agent_runner import load_agent_package_workflow
@@ -68,6 +69,17 @@ def _tree_digest(root: Path) -> str:
         digest.update(source.read_bytes())
         digest.update(b"\0")
     return digest.hexdigest()
+
+
+def _test_runtime_wheel(directory: Path, version: str) -> Path:
+    wheel_path = directory / f"dynamic_agent_runner-{version}-py3-none-any.whl"
+    metadata_path = f"dynamic_agent_runner-{version}.dist-info/METADATA"
+    with ZipFile(wheel_path, "w") as wheel:
+        wheel.writestr(
+            metadata_path,
+            f"Metadata-Version: 2.1\nName: dynamic-agent-runner\nVersion: {version}\n",
+        )
+    return wheel_path
 
 
 def test_router_source_is_an_internal_packaging_input() -> None:
@@ -212,13 +224,18 @@ def test_plugin_payload_pins_the_released_dar_runtime_version() -> None:
         assert f"required_version: {expected}" in payload
 
 
-def test_runtime_release_contract_binds_only_the_dar_runtime_selector() -> None:
+def test_runtime_release_contract_binds_only_the_dar_runtime_selector(
+    tmp_path: Path,
+) -> None:
     verifier = _runtime_release_verifier()
+    # Source may advance before this separately versioned plugin is released.
+    released_project = tmp_path / "pyproject.toml"
+    released_project.write_text('[project]\nversion = "0.1.21"\n', encoding="utf-8")
 
     receipt = verifier.validate_runtime_release_contract(
-        project_file=REPO_ROOT / "pyproject.toml",
+        project_file=released_project,
         descriptor_file=RUNTIME_RELEASE_DESCRIPTOR,
-        wheel_file=REPO_ROOT / "dist" / "dynamic_agent_runner-0.1.21-py3-none-any.whl",
+        wheel_file=_test_runtime_wheel(tmp_path, "0.1.21"),
         payload_roots=(
             PLUGIN_ROOT / "payload" / "dar-workflow-authoring",
             GENERATED_ROOT / "references" / "modules" / "dar-workflow-authoring",
@@ -246,6 +263,8 @@ def test_runtime_release_contract_rejects_a_descriptor_wheel_mismatch(
     tmp_path: Path,
 ) -> None:
     verifier = _runtime_release_verifier()
+    released_project = tmp_path / "pyproject.toml"
+    released_project.write_text('[project]\nversion = "0.1.18"\n', encoding="utf-8")
     descriptor = tmp_path / "dar-runtime-release.json"
     descriptor.write_text(
         json.dumps(
@@ -260,11 +279,9 @@ def test_runtime_release_contract_rejects_a_descriptor_wheel_mismatch(
 
     with pytest.raises(verifier.RuntimeReleaseContractError, match="version mismatch"):
         verifier.validate_runtime_release_contract(
-            project_file=REPO_ROOT / "pyproject.toml",
+            project_file=released_project,
             descriptor_file=descriptor,
-            wheel_file=REPO_ROOT
-            / "dist"
-            / "dynamic_agent_runner-0.1.17-py3-none-any.whl",
+            wheel_file=_test_runtime_wheel(tmp_path, "0.1.21"),
             payload_roots=(PLUGIN_ROOT / "payload" / "dar-workflow-authoring",),
             plugin_manifest_files=(PLUGIN_ROOT / ".codex-plugin" / "plugin.json",),
         )
@@ -274,8 +291,9 @@ def test_runtime_release_contract_allows_a_plugin_only_version_change(
     tmp_path: Path,
 ) -> None:
     verifier = _runtime_release_verifier()
-    project_bytes = (REPO_ROOT / "pyproject.toml").read_bytes()
     descriptor_bytes = RUNTIME_RELEASE_DESCRIPTOR.read_bytes()
+    released_project = tmp_path / "pyproject.toml"
+    released_project.write_text('[project]\nversion = "0.1.21"\n', encoding="utf-8")
     payload_root = PLUGIN_ROOT / "payload" / "dar-workflow-authoring"
     payload_bytes = {
         path.relative_to(payload_root): path.read_bytes()
@@ -290,16 +308,16 @@ def test_runtime_release_contract_allows_a_plugin_only_version_change(
     plugin_manifest.write_text(json.dumps(plugin), encoding="utf-8")
 
     receipt = verifier.validate_runtime_release_contract(
-        project_file=REPO_ROOT / "pyproject.toml",
+        project_file=released_project,
         descriptor_file=RUNTIME_RELEASE_DESCRIPTOR,
-        wheel_file=REPO_ROOT / "dist" / "dynamic_agent_runner-0.1.21-py3-none-any.whl",
+        wheel_file=_test_runtime_wheel(tmp_path, "0.1.21"),
         payload_roots=(PLUGIN_ROOT / "payload" / "dar-workflow-authoring",),
         plugin_manifest_files=(plugin_manifest,),
     )
 
     assert receipt.runtime_version == "0.1.21"
     assert receipt.plugin_versions == ("99.0.0",)
-    assert (REPO_ROOT / "pyproject.toml").read_bytes() == project_bytes
+    assert released_project.read_bytes() == b'[project]\nversion = "0.1.21"\n'
     assert RUNTIME_RELEASE_DESCRIPTOR.read_bytes() == descriptor_bytes
     assert {
         path.relative_to(payload_root): path.read_bytes()

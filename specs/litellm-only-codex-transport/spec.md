@@ -72,14 +72,29 @@ manually authorized live parity gates.
 
 ### Transport Feasibility Gate
 
-The currently lockfile-resolved LiteLLM release is `1.98.0`; the dependency
-constraint in `pyproject.toml` is broader (`^1.97.0`) and therefore does not
-make an upstream behavior assumption stable. An offline inspection of the
-installed `1.98.0` ChatGPT Responses transform found that it constructs an
-upstream `Authenticator`, calls that authenticator for token and account data,
-generates a session ID, injects its own originator/default instructions, and
-can read, write, refresh, or initiate device authentication. Supplying DAR
-`api_key`, `api_base`, or extra headers does not bypass those operations.
+The owner approved moving the runner's LiteLLM baseline to the latest stable
+release in the `1.112.x` line (currently `1.112.1`, constrained by
+`>=1.112.0,<1.113.0`) regardless of the Codex transport feasibility result.
+This dependency update does not change the direct-SDK Codex route and does not
+authorize the factory cutover. The exact latest-stable lockfile-resolved
+artifact must pass the offline gate below before the postponed transport
+feature can resume.
+
+The exact lockfile-resolved LiteLLM `1.112.1` artifact was probed on
+2026-12-02 and failed: its transform replaces DAR instructions, forces
+`stream=true` and `store=false`, and validation adds `originator`, `user-agent`,
+and a generated `session_id`. The dependency update remains in place, but the
+transport stays postponed. See `validation.md` for the artifact identity and
+redacted probe receipt.
+
+Historical evidence: LiteLLM `1.98.0` constructed an upstream
+`Authenticator`, called it for token and account data, generated a session ID,
+injected its own originator/default instructions, and could read, write,
+refresh, or initiate device authentication. Supplying DAR `api_key`,
+`api_base`, or extra headers did not bypass those operations. The later
+`1.106.4` lock was not tested at this boundary. Public LiteLLM documentation
+for newer Codex proxy flows is not evidence that the direct Python Responses
+transform satisfies this spec; only the exact-artifact probe decides.
 
 That behavior contradicts the DAR-only credential, header, and renderer policy
 below. Consequently, no default or official-factory cutover is authorized yet.

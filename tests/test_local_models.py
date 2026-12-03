@@ -2202,6 +2202,42 @@ def test_resolve_local_model_path_uses_declared_default_hub_file_snapshot_offlin
     assert ollama_accesses == []
 
 
+def test_resolve_local_model_path_accepts_hub_blob_symlink_within_cache(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dynamic_agent_runner.local_models import (
+        HuggingFaceModelFileReference,
+        LocalModelPathConfig,
+        resolve_local_model_path,
+    )
+
+    home_dir = tmp_path / "home"
+    monkeypatch.setattr(Path, "home", lambda: home_dir)
+    repo_id = "Qwen/Qwen2.5-3B-Instruct-GGUF"
+    cache_root = _default_cache_root(home_dir)
+    cached_model = _hub_snapshot_root(home_dir, repo_id, "commit-123") / "chat.gguf"
+    blob = cache_root / "blobs" / "ab" / "cdef"
+    blob.parent.mkdir(parents=True)
+    blob.write_text("cached", encoding="utf-8")
+    cached_model.parent.mkdir(parents=True)
+    cached_model.symlink_to(blob)
+
+    resolved = resolve_local_model_path(
+        LocalModelPathConfig(
+            model_filename="chat.gguf",
+            huggingface_file=HuggingFaceModelFileReference(
+                repo_id=repo_id,
+                filename="chat.gguf",
+                revision="commit-123",
+            ),
+        ),
+        allow_network=False,
+    )
+
+    assert resolved == cached_model
+
+
 def test_check_local_model_availability_uses_declared_default_hub_snapshot(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -3507,7 +3543,7 @@ def test_llama_cpp_local_configuration_fingerprint_is_deterministic(
     )
 
     common = {
-        "model_aliases": ("fastmail-triage-qwen",),
+        "model_aliases": ("local-model",),
         "model_path": tmp_path / "model.gguf",
         "huggingface_file": HuggingFaceModelFileReference(
             repo_id="Qwen/Qwen2.5-3B-Instruct-GGUF",
@@ -3539,7 +3575,7 @@ def test_llama_cpp_local_configuration_fingerprint_is_deterministic(
     ) != llama_cpp_configuration_fingerprint(changed)
 
 
-def test_llama_cpp_chatml_function_adapter_maps_required_tool_choice_to_auto(
+def test_llama_cpp_chatml_function_adapter_maps_required_to_named_single_tool(
     tmp_path: Path,
 ) -> None:
     from dynamic_agent_runner.local_models import (
@@ -3585,7 +3621,10 @@ def test_llama_cpp_chatml_function_adapter_maps_required_tool_choice_to_auto(
         )
     )
 
-    assert backend.calls[0]["tool_choice"] == "auto"
+    assert backend.calls[0]["tool_choice"] == {
+        "type": "function",
+        "function": {"name": "create_record"},
+    }
     assert backend.calls[0]["tools"] == [
         {
             "type": "function",
@@ -3638,7 +3677,10 @@ def test_llama_cpp_chatml_function_adapter_maps_required_tool_choice_to_auto(
         )
     )
 
-    assert backend.calls[1]["tool_choice"] == "auto"
+    assert backend.calls[1]["tool_choice"] == {
+        "type": "function",
+        "function": {"name": "transform_record"},
+    }
     assert backend.calls[1]["messages"][-1] == {
         "role": "user",
         "content": 'Tool result from lookup_record:\n{"record_id":"record-seed"}',

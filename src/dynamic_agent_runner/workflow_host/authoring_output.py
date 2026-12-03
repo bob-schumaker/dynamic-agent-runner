@@ -79,6 +79,11 @@ def build_authored_package_manifest(package_root: Path) -> bytes:
         "package_id": package_id,
         "runtime_format_version": runtime_manifest.format_version,
     }
+    capability_requirements = descriptor_value.get("capability_requirements")
+    if isinstance(capability_requirements, dict):
+        payload["capability_requirements_digest"] = capability_requirements[
+            "capability_requirements_digest"
+        ]
     model_materials = _load_model_materials(package_root)
     if model_materials is not None:
         payload["model_materials_digest"] = model_materials.digest

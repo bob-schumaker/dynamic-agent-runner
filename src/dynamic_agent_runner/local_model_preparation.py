@@ -15,6 +15,7 @@ from dynamic_agent_runner.hugging_face_support import (
     HuggingFaceSupportError,
     download_hub_file,
 )
+from dynamic_agent_runner.local_model_content_store import LocalModelContentStore
 from dynamic_agent_runner.local_models import HuggingFaceModelFileReference
 from dynamic_agent_runner.workflow_host.model_execution_binding import (
     ModelExecutionBinding,
@@ -47,15 +48,22 @@ class LocalModelArtifact:
     """One exact source artifact belonging to a reviewed recipe."""
 
     role: str
-    repo_id: str
-    revision: str
+    repo_id: str | None
+    revision: str | None
     filename: str
     sha256: str
     group: str = ""
+    source_type: str = "huggingface_file"
+    store_id: str | None = None
 
     def reference(self) -> HuggingFaceModelFileReference:
         """Return the package-owned Hub reference for this pinned source."""
-
+        if (
+            self.source_type != "huggingface_file"
+            or self.repo_id is None
+            or self.revision is None
+        ):
+            raise LocalModelPreparationUnavailable("recipe_invalid")
         return HuggingFaceModelFileReference(
             repo_id=self.repo_id, filename=self.filename, revision=self.revision
         )
@@ -80,6 +88,10 @@ class LocalModelLoaderProfile:
 
 TRANSFORMERS_PEFT_SINGLE_IMAGE_V1 = LocalModelLoaderProfile(
     "transformers-peft-single-image-v1"
+)
+TRANSFORMERS_CAUSAL_LM_V1 = LocalModelLoaderProfile("transformers-causal-lm-v1")
+TRANSFORMERS_CAUSAL_LM_PEFT_V1 = LocalModelLoaderProfile(
+    "transformers-causal-lm-peft-v1"
 )
 TRANSFORMERS_PEFT_ADAPTER_ID = "transformers-peft-adapter-v1"
 TRANSFORMERS_PEFT_RUNNER_ID = "transformers-peft-v1"
@@ -125,6 +137,11 @@ class LocalModelPreparationRecipe:
                     "filename": item.filename,
                     "sha256": item.sha256,
                     "group": item.group,
+                    **(
+                        {"source_type": item.source_type, "store_id": item.store_id}
+                        if item.source_type != "huggingface_file"
+                        else {}
+                    ),
                 }
                 for item in self.artifacts
             ],
@@ -236,23 +253,151 @@ _TRANSFORMERS_PEFT_ADAPTER_ROLES = frozenset({"adapter_config", "adapter_weights
 def _valid_loader_profile(recipe: LocalModelPreparationRecipe) -> bool:
     """Return whether a recipe satisfies its one declared loading profile."""
 
-    if recipe.runner_id != "transformers-peft-v1":
-        return recipe.loader_profile is None
-    if recipe.loader_profile != TRANSFORMERS_PEFT_SINGLE_IMAGE_V1:
-        return False
+    if recipe.loader_profile is None:
+        return recipe.runner_id != "transformers-peft-v1"
     if recipe.transformation is not None:
         return False
-    base_roles = frozenset(
-        item.role for item in recipe.artifacts if item.group == "base"
+    if recipe.loader_profile == TRANSFORMERS_PEFT_SINGLE_IMAGE_V1:
+        if recipe.runner_id != "transformers-peft-v1":
+            return False
+        base_roles = frozenset(
+            item.role for item in recipe.artifacts if item.group == "base"
+        )
+        adapter_roles = frozenset(
+            item.role for item in recipe.artifacts if item.group == "adapter"
+        )
+        return (
+            base_roles == _TRANSFORMERS_PEFT_BASE_ROLES
+            and adapter_roles == _TRANSFORMERS_PEFT_ADAPTER_ROLES
+            and len(base_roles) + len(adapter_roles) == len(recipe.artifacts)
+        )
+    if recipe.runner_id != "transformers-generate-v1":
+        return recipe.loader_profile is None
+    groups = {
+        group: frozenset(item.role for item in recipe.artifacts if item.group == group)
+        for group in {item.group for item in recipe.artifacts}
+    }
+    if recipe.loader_profile == TRANSFORMERS_CAUSAL_LM_V1:
+        return set(groups) == {"model"} and _causal_lm_base_roles_valid(
+            groups["model"], "model"
+        )
+    if recipe.loader_profile == TRANSFORMERS_CAUSAL_LM_PEFT_V1:
+        return (
+            set(groups) == {"base", "adapter"}
+            and _causal_lm_base_roles_valid(groups["base"], "base")
+            and _causal_lm_adapter_roles_valid(groups["adapter"])
+        )
+    return False
+
+
+def _causal_lm_base_roles_valid(roles: frozenset[str], slot: str) -> bool:
+    tokenizer = (
+        f"{slot}_tokenizer" in roles
+        or f"{slot}_tokenizer_model" in roles
+        or {f"{slot}_vocab", f"{slot}_merges"} <= roles
     )
-    adapter_roles = frozenset(
-        item.role for item in recipe.artifacts if item.group == "adapter"
+    weights = (
+        f"{slot}_weights" in roles
+        or f"{slot}_weight_shard_00001" in roles
+        and f"{slot}_weight_index" in roles
     )
-    return (
-        base_roles == _TRANSFORMERS_PEFT_BASE_ROLES
-        and adapter_roles == _TRANSFORMERS_PEFT_ADAPTER_ROLES
-        and len(base_roles) + len(adapter_roles) == len(recipe.artifacts)
+    return f"{slot}_config" in roles and tokenizer and weights
+
+
+def _causal_lm_adapter_roles_valid(roles: frozenset[str]) -> bool:
+    return "adapter_config" in roles and (
+        "adapter_weights" in roles
+        or "adapter_weight_shard_00001" in roles
+        and "adapter_weight_index" in roles
     )
+
+
+def prepared_transformers_composition_recipe(
+    *, lock: ModelDependencyLock, binding: ModelExecutionBinding
+) -> LocalModelPreparationRecipe:
+    """Derive a DAR pattern recipe from a construction-bound lock."""
+
+    profile_contract = lock.loader_profile_contract
+    if (
+        binding.logical_model_id != lock.logical_model_id
+        or binding.material_lock_digest != lock.digest
+        or binding.execution_abi_id is not None
+        or profile_contract is None
+        or binding.loader_profile_contract_id != profile_contract.contract_id
+        or binding.loader_profile_contract_version != profile_contract.version
+        or lock.preparation
+    ):
+        raise LocalModelPreparationUnavailable("recipe_invalid")
+    if (
+        lock.runner_contract.contract_id == "llama-cpp-v1"
+        and lock.runner_contract.version == "1"
+        and profile_contract.contract_id == "llama-cpp-single-gguf-v1"
+        and profile_contract.version == "1"
+        and binding.runner_contract_id == "llama-cpp-v1"
+        and binding.runner_contract_version == "1"
+        and len(lock.sources) == 1
+        and lock.sources[0].role == "model_gguf"
+        and lock.sources[0].group == "model"
+    ):
+        recipe = LocalModelPreparationRecipe(
+            model_id=lock.logical_model_id,
+            adapter_id="dar-pattern:llama-cpp-single-gguf-v1",
+            artifacts=tuple(
+                LocalModelArtifact(
+                    role=source.role,
+                    repo_id=source.repository,
+                    revision=source.revision,
+                    filename=source.filename,
+                    sha256=source.sha256,
+                    group=source.group,
+                    source_type=source.source_type,
+                    store_id=source.store_id,
+                )
+                for source in lock.sources
+            ),
+            transformation=None,
+            runner_id="llama-cpp-v1",
+            recipe_id=f"prepared-model-composition:{lock.digest}",
+        )
+        if _valid_loader_profile(recipe):
+            return recipe
+        raise LocalModelPreparationUnavailable("recipe_invalid")
+    if (
+        binding.runner_contract_id != "transformers-generate-v1"
+        or binding.runner_contract_version != "1"
+    ):
+        raise LocalModelPreparationUnavailable("recipe_invalid")
+    profiles = {
+        TRANSFORMERS_CAUSAL_LM_V1.profile_id: TRANSFORMERS_CAUSAL_LM_V1,
+        TRANSFORMERS_CAUSAL_LM_PEFT_V1.profile_id: TRANSFORMERS_CAUSAL_LM_PEFT_V1,
+    }
+    loader_profile = profiles.get(profile_contract.contract_id)
+    if loader_profile is None or profile_contract.version != "1":
+        raise LocalModelPreparationUnavailable("recipe_invalid")
+    recipe = LocalModelPreparationRecipe(
+        model_id=lock.logical_model_id,
+        adapter_id=f"dar-pattern:{loader_profile.profile_id}",
+        artifacts=tuple(
+            LocalModelArtifact(
+                role=source.role,
+                repo_id=source.repository,
+                revision=source.revision,
+                filename=source.filename,
+                sha256=source.sha256,
+                group=source.group,
+                source_type=source.source_type,
+                store_id=source.store_id,
+            )
+            for source in lock.sources
+        ),
+        transformation=None,
+        runner_id=lock.runner_contract.contract_id,
+        recipe_id=f"prepared-transformers-composition:{lock.digest}",
+        loader_profile=loader_profile,
+    )
+    if not _valid_loader_profile(recipe):
+        raise LocalModelPreparationUnavailable("recipe_invalid")
+    return recipe
 
 
 def prepared_transformers_peft_recipe(
@@ -281,6 +426,8 @@ def prepared_transformers_peft_recipe(
                 filename=source.filename,
                 sha256=source.sha256,
                 group=source.group,
+                source_type=source.source_type,
+                store_id=source.store_id,
             )
             for source in lock.sources
         ),
@@ -416,12 +563,14 @@ class LocalModelPreparationService:
         approved_cache_roots: Sequence[Path] = (),
         download_file: DownloadFile | None = None,
         converter: Converter | None = None,
+        local_store: LocalModelContentStore | None = None,
     ) -> None:
         self._catalog = catalog
         self._cache_root = cache_root
         self._approved_cache_roots = tuple(approved_cache_roots)
         self._download_file = download_file or _download_file
         self._converter = converter or _unavailable_converter
+        self._local_store = local_store
 
     def prepare(
         self,
@@ -462,7 +611,15 @@ class LocalModelPreparationService:
         recipe = self._catalog.lookup(model_id, adapter_id, runner_id)
         prepared = self._ready(recipe)
         if prepared is None:
-            raise LocalModelPreparationUnavailable("preparation_required")
+            classification = (
+                "material_unavailable"
+                if any(
+                    artifact.source_type == "dar_content_store"
+                    for artifact in recipe.artifacts
+                )
+                else "preparation_required"
+            )
+            raise LocalModelPreparationUnavailable(classification)
         return prepared
 
     def recipe_digest(
@@ -521,6 +678,12 @@ class LocalModelPreparationService:
         *,
         allow_approved_cache: bool = True,
     ) -> Path | None:
+        if artifact.source_type == "dar_content_store":
+            if self._local_store is None or artifact.store_id is None:
+                return None
+            return self._local_store.resolve_file(
+                store_id=artifact.store_id, sha256_digest=artifact.sha256
+            )
         own = self.source_path(recipe, artifact)
         if _matches_sha256(own, artifact.sha256):
             return own
@@ -540,6 +703,8 @@ class LocalModelPreparationService:
             source = self._verified_source(recipe, artifact)
             target = self.source_path(recipe, artifact)
             if source is None:
+                if artifact.source_type != "huggingface_file":
+                    raise OSError("local model material is unavailable")
                 downloaded = self._download_file(artifact.reference(), self._cache_root)
                 if not _matches_sha256(downloaded, artifact.sha256):
                     raise _IntegrityError
@@ -606,6 +771,8 @@ def _is_gguf(path: Path) -> bool:
 
 
 def _hub_cache_path(root: Path, artifact: LocalModelArtifact) -> Path:
+    if artifact.repo_id is None or artifact.revision is None:
+        raise LocalModelPreparationUnavailable("recipe_invalid")
     return (
         root
         / f"models--{artifact.repo_id.replace('/', '--')}"

@@ -6,6 +6,7 @@ import hashlib
 import json
 import unicodedata
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 from typing import Mapping
 
 
@@ -46,36 +47,60 @@ class ExecutionDescriptorReference:
 
 @dataclass(frozen=True)
 class ModelMaterialSource:
-    """One exact Hugging Face file dependency."""
+    """One exact Hugging Face file or host content-store dependency."""
 
     role: str
     group: str
-    repository: str
-    revision: str
+    repository: str | None
+    revision: str | None
     filename: str
     sha256: str
+    source_type: str = "huggingface_file"
+    store_id: str | None = None
 
     def __post_init__(self) -> None:
         for name, value in (
             ("source role", self.role),
             ("source group", self.group),
-            ("source repository", self.repository),
             ("source filename", self.filename),
         ):
             _text(value, name)
-        _hex(self.revision, 40, "source revision")
         _hex(self.sha256, 64, "source sha256")
+        if self.source_type == "huggingface_file":
+            if (
+                self.repository is None
+                or self.revision is None
+                or self.store_id is not None
+            ):
+                raise ModelMaterialsError("model-material source is invalid")
+            _text(self.repository, "source repository")
+            _hex(self.revision, 40, "source revision")
+        elif self.source_type == "dar_content_store":
+            if self.repository is not None or self.revision is not None:
+                raise ModelMaterialsError("model-material source is invalid")
+            if self.store_id is None:
+                raise ModelMaterialsError("model-material source is invalid")
+            _hex(self.store_id, 32, "source store id")
+            _relative_filename(self.filename)
+        else:
+            raise ModelMaterialsError("model-material source is invalid")
 
     def to_mapping(self) -> dict[str, str]:
-        return {
+        value = {
             "role": self.role,
             "group": self.group,
-            "source_type": "huggingface_file",
-            "repository": self.repository,
-            "revision": self.revision,
+            "source_type": self.source_type,
             "filename": self.filename,
             "sha256": self.sha256,
         }
+        if self.source_type == "huggingface_file":
+            assert self.repository is not None and self.revision is not None
+            value["repository"] = self.repository
+            value["revision"] = self.revision
+        else:
+            assert self.store_id is not None
+            value["store_id"] = self.store_id
+        return value
 
 
 @dataclass(frozen=True)
@@ -183,7 +208,7 @@ class ModelDependencyLock:
             "sources": [source.to_mapping() for source in self.sources],
             "preparation": [item.to_mapping() for item in self.preparation],
         }
-        if self.format_version == 1:
+        if self.format_version in (1, 3):
             assert self.loader_profile_contract is not None
             value["loader_profile_contract"] = self.loader_profile_contract.to_mapping()
         else:
@@ -197,14 +222,14 @@ class ModelDependencyLock:
 
 
 def parse_model_dependency_lock(value: object) -> ModelDependencyLock:
-    """Parse a strict v1 or v2 mapping or JSON byte payload into a canonical lock."""
+    """Parse a strict v1, v2, or v3 mapping or JSON byte payload."""
 
     mapping = _mapping(value)
     format_version = _format_version(mapping.get("format_version"))
     execution_field = (
-        "loader_profile_contract" if format_version == 1 else "execution_descriptor"
+        "execution_descriptor" if format_version == 2 else "loader_profile_contract"
     )
-    if format_version not in (1, 2) or set(mapping) != {
+    if format_version not in (1, 2, 3) or set(mapping) != {
         "format_version",
         "logical_model_id",
         "runner_contract",
@@ -224,10 +249,12 @@ def parse_model_dependency_lock(value: object) -> ModelDependencyLock:
         runner_contract=_contract(mapping["runner_contract"], "runner contract"),
         loader_profile_contract=(
             _contract(mapping["loader_profile_contract"], "loader profile contract")
-            if format_version == 1
+            if format_version in (1, 3)
             else None
         ),
-        sources=tuple(_source(item) for item in sources_value),
+        sources=tuple(
+            _source(item, format_version=format_version) for item in sources_value
+        ),
         preparation=tuple(_operation(item) for item in preparation_value),
         execution_descriptor=(
             _execution_descriptor(mapping["execution_descriptor"])
@@ -289,21 +316,30 @@ def _execution_descriptor(value: object) -> ExecutionDescriptorReference:
 
 def _has_valid_execution_identity(lock: ModelDependencyLock) -> bool:
     return (
-        lock.format_version == 1
-        and lock.loader_profile_contract is not None
-        and lock.execution_descriptor is None
-    ) or (
-        lock.format_version == 2
-        and lock.loader_profile_contract is None
-        and lock.execution_descriptor is not None
+        (
+            lock.format_version == 1
+            and lock.loader_profile_contract is not None
+            and lock.execution_descriptor is None
+        )
+        or (
+            lock.format_version == 2
+            and lock.loader_profile_contract is None
+            and lock.execution_descriptor is not None
+        )
+        or (
+            lock.format_version == 3
+            and lock.loader_profile_contract is not None
+            and lock.execution_descriptor is None
+        )
     )
 
 
-def _source(value: object) -> ModelMaterialSource:
-    if (
-        not isinstance(value, Mapping)
-        or set(value)
-        != {
+def _source(value: object, *, format_version: int) -> ModelMaterialSource:
+    if not isinstance(value, Mapping):
+        raise ModelMaterialsError("model-material source is invalid")
+    source_type = value.get("source_type")
+    if source_type == "huggingface_file":
+        if set(value) != {
             "role",
             "group",
             "source_type",
@@ -311,18 +347,45 @@ def _source(value: object) -> ModelMaterialSource:
             "revision",
             "filename",
             "sha256",
-        }
-        or value.get("source_type") != "huggingface_file"
+        }:
+            raise ModelMaterialsError("model-material source is invalid")
+        return ModelMaterialSource(
+            role=_required_text(value["role"], "source role"),
+            group=_required_text(value["group"], "source group"),
+            repository=_required_text(value["repository"], "source repository"),
+            revision=_required_text(value["revision"], "source revision"),
+            filename=_required_text(value["filename"], "source filename"),
+            sha256=_required_text(value["sha256"], "source sha256"),
+        )
+    if (
+        format_version != 3
+        or source_type != "dar_content_store"
+        or set(value)
+        != {"role", "group", "source_type", "store_id", "filename", "sha256"}
     ):
         raise ModelMaterialsError("model-material source is invalid")
     return ModelMaterialSource(
-        _required_text(value["role"], "source role"),
-        _required_text(value["group"], "source group"),
-        _required_text(value["repository"], "source repository"),
-        _required_text(value["revision"], "source revision"),
-        _required_text(value["filename"], "source filename"),
-        _required_text(value["sha256"], "source sha256"),
+        role=_required_text(value["role"], "source role"),
+        group=_required_text(value["group"], "source group"),
+        repository=None,
+        revision=None,
+        filename=_required_text(value["filename"], "source filename"),
+        sha256=_required_text(value["sha256"], "source sha256"),
+        source_type="dar_content_store",
+        store_id=_required_text(value["store_id"], "source store id"),
     )
+
+
+def _relative_filename(value: str) -> None:
+    path = PurePosixPath(value)
+    if (
+        not value
+        or value.startswith("/")
+        or "\\" in value
+        or path.as_posix() != value
+        or any(part in {"", ".", ".."} for part in path.parts)
+    ):
+        raise ModelMaterialsError("model-material source filename is invalid")
 
 
 def _operation(value: object) -> PreparationOperation:

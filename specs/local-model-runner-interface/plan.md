@@ -1,5 +1,17 @@
 # Local Model Runner Interface Plan
 
+## Approved Pattern Runtime Extension
+
+The follow-on loader work is tracked by
+`specs/host-model-adapter-composition/plan.md` and its T3/T4 tasks. Extend the
+closed receiver registry with DAR-owned causal-LM and causal-LM-plus-PEFT
+profiles, selected from the construction lock rather than a model, adapter, or
+repository ID. Use local-only Transformers loaders with
+`trust_remote_code=False`, preserving DAR generation limits, worker lifecycle,
+tracing, and normalized results. Retain the existing single-image and
+llama.cpp profile behavior. The new profiles are not runtime-supported until
+their loader and host binding tests pass.
+
 ## Goal
 
 Deliver one DAR-owned closed `transformers-peft-single-image-v1` profile for

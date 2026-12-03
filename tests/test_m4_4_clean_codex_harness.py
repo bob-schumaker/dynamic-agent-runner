@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 import tomllib
+import zipfile
 from contextlib import contextmanager
 from uuid import uuid4
 
@@ -21,18 +22,43 @@ from m4_4_clean_codex import (
     M44CleanCodexError,
     build_clean_codex_environment,
     create_marketplace,
+    prepare_dar_package_runtime,
     stage_dar_package,
 )
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 HARNESS = REPO_ROOT / "scripts" / "run_m4_4_clean_codex.py"
-DAR_RUNTIME_VERSION = tomllib.loads(
+DAR_RUNTIME_METADATA = tomllib.loads(
     (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-)["project"]["version"]
-DAR_RUNTIME_WHEEL = (
-    REPO_ROOT / "dist" / f"dynamic_agent_runner-{DAR_RUNTIME_VERSION}-py3-none-any.whl"
+)["project"]
+DAR_LITELLM_REQUIREMENT = next(
+    requirement
+    for requirement in DAR_RUNTIME_METADATA["dependencies"]
+    if requirement.startswith("litellm")
 )
+DAR_RUNTIME_WHEEL = (
+    REPO_ROOT
+    / "dist"
+    / f"dynamic_agent_runner-{DAR_RUNTIME_METADATA['version']}-py3-none-any.whl"
+)
+
+
+@pytest.fixture(scope="session")
+def dar_runtime_wheel() -> Path:
+    assert DAR_RUNTIME_WHEEL.is_file(), "build the runner wheel before running tests"
+    with zipfile.ZipFile(DAR_RUNTIME_WHEEL) as wheel_archive:
+        metadata_path = next(
+            name
+            for name in wheel_archive.namelist()
+            if name.endswith(".dist-info/METADATA")
+        )
+        metadata = wheel_archive.read(metadata_path).decode("utf-8")
+    expected_litellm_requirement = (
+        f"Requires-Dist: litellm ({DAR_LITELLM_REQUIREMENT.removeprefix('litellm')})"
+    )
+    assert expected_litellm_requirement in metadata.splitlines()
+    return DAR_RUNTIME_WHEEL
 
 
 def _harness_module() -> object:
@@ -253,7 +279,9 @@ def test_generated_plugin_provenance_binds_every_packager_receipt() -> None:
     assert all(len(digest) == 64 for digest in provenance.values())
 
 
-def test_unavailable_evidence_uses_its_declared_terminal_boundary() -> None:
+def test_unavailable_evidence_uses_its_declared_terminal_boundary(
+    dar_runtime_wheel: Path,
+) -> None:
     module = _harness_module()
     contract = module.load_m44_scenario(
         REPO_ROOT
@@ -267,7 +295,7 @@ def test_unavailable_evidence_uses_its_declared_terminal_boundary() -> None:
     evidence = module._unavailable_evidence(
         contract,
         subprocess.CompletedProcess(("codex",), 0, "capability_unavailable", ""),
-        DAR_RUNTIME_WHEEL,
+        dar_runtime_wheel,
         "materials",
         (100,),
         "agent-engineering@0.1.0",
@@ -277,7 +305,9 @@ def test_unavailable_evidence_uses_its_declared_terminal_boundary() -> None:
     assert evidence.terminal_phase == "source_selection"
 
 
-def test_refusal_evidence_preserves_the_declared_refusal_status() -> None:
+def test_refusal_evidence_preserves_the_declared_refusal_status(
+    dar_runtime_wheel: Path,
+) -> None:
     module = _harness_module()
     contract = module.load_m44_scenario(
         REPO_ROOT
@@ -291,7 +321,7 @@ def test_refusal_evidence_preserves_the_declared_refusal_status() -> None:
     evidence = module._unavailable_evidence(
         contract,
         subprocess.CompletedProcess(("codex",), 0, "capability_unavailable", ""),
-        DAR_RUNTIME_WHEEL,
+        dar_runtime_wheel,
         "materials",
         (100,),
         "agent-engineering@0.1.0",
@@ -305,12 +335,15 @@ def test_refusal_evidence_preserves_the_declared_refusal_status() -> None:
 def test_stage_dar_package_rejects_non_absolute_state_root(
     tmp_path: Path,
 ) -> None:
+    executable = (tmp_path / "dar-package").resolve()
+    executable.write_text("#!/bin/sh\n", encoding="utf-8")
     with pytest.raises(M44CleanCodexError):
         stage_dar_package(
             wheel=tmp_path / "dynamic_agent_runner.whl",
             controller_socket=Path("controller"),
             destination=tmp_path / "dar-bin",
             allowed_commands=("invoke",),
+            dar_package_executable=executable,
         )
 
 
@@ -318,6 +351,9 @@ def test_actor_launcher_hides_state_and_limits_its_dar_commands(tmp_path: Path) 
     wheel = (tmp_path / "dynamic_agent_runner.whl").resolve()
     wheel.write_bytes(b"wheel")
     state_root = (tmp_path / "controller-state").resolve()
+    runtime_executable = (tmp_path / "runtime" / "bin" / "dar-package").resolve()
+    runtime_executable.parent.mkdir(parents=True)
+    runtime_executable.write_text("#!/bin/sh\n", encoding="utf-8")
     controller_socket = Path("/private/tmp") / f"m44-controller-{uuid4().hex}.sock"
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as controller:
         controller.bind(str(controller_socket))
@@ -326,6 +362,7 @@ def test_actor_launcher_hides_state_and_limits_its_dar_commands(tmp_path: Path) 
             controller_socket=controller_socket,
             destination=(tmp_path / "actor-bin").resolve(),
             allowed_commands=("invoke",),
+            dar_package_executable=runtime_executable,
         )
 
         launcher = (launcher_directory / "dar-package").read_text(encoding="utf-8")
@@ -334,6 +371,81 @@ def test_actor_launcher_hides_state_and_limits_its_dar_commands(tmp_path: Path) 
     assert "--controller-proxy" in launcher
     assert "invoke" in launcher
     assert "create-authored-package" not in launcher
+    assert f"exec {runtime_executable}" in launcher
+    assert "uv run" not in launcher
+
+
+def test_prepare_dar_package_runtime_installs_wheel_offline(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    wheel = (tmp_path / "dynamic_agent_runner.whl").resolve()
+    wheel.write_bytes(b"wheel")
+    environment = {
+        "PATH": os.environ["PATH"],
+        "UV_CACHE_DIR": str((tmp_path / "uv-cache").resolve()),
+    }
+    destination = (tmp_path / "runtime").resolve()
+    observed: list[tuple[list[str], dict[str, object]]] = []
+
+    def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        observed.append((command, kwargs))
+        if command[1] == "venv":
+            executable = destination / "bin" / "dar-package"
+            executable.parent.mkdir(parents=True)
+            executable.write_text("#!/bin/sh\n", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr("m4_4_clean_codex.subprocess.run", run)
+
+    executable = prepare_dar_package_runtime(
+        wheel=wheel, destination=destination, environment=environment
+    )
+
+    assert executable == destination / "bin" / "dar-package"
+    assert observed[0][0] == [
+        "uv",
+        "venv",
+        "--python",
+        sys.executable,
+        str(destination),
+    ]
+    assert observed[1][0] == [
+        "uv",
+        "pip",
+        "install",
+        "--no-deps",
+        "--offline",
+        "--python",
+        str(destination / "bin" / "python"),
+        str(wheel),
+    ]
+    assert all(
+        call[1]
+        == {
+            "env": environment,
+            "check": True,
+            "capture_output": True,
+            "text": True,
+        }
+        for call in observed
+    )
+
+
+def test_clean_codex_environment_exposes_runtime_dependencies(
+    tmp_path: Path,
+) -> None:
+    site_packages = tmp_path / "site-packages"
+    environment = build_clean_codex_environment(
+        codex_home=tmp_path / "codex-home",
+        working_directory=tmp_path / "workspace",
+        wheel=tmp_path / "dynamic_agent_runner.whl",
+        state_root=tmp_path / "state",
+        template_root=tmp_path / "templates",
+        inherited={"PATH": "/usr/bin:/bin"},
+        runtime_site_packages=site_packages,
+    )
+
+    assert environment["PYTHONPATH"] == str(site_packages)
 
 
 def test_manifest_evidence_requires_complete_fresh_redacted_record_set(
@@ -784,7 +896,7 @@ def test_controller_provisions_only_declared_positive_collaborators() -> None:
 
 
 def test_generated_root_launches_isolated_author_and_invocation_actors(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dar_runtime_wheel: Path
 ) -> None:
     """The author is the only actor allowed to construct the package."""
 
@@ -881,7 +993,7 @@ def test_generated_root_launches_isolated_author_and_invocation_actors(
             ),
             codex_home=codex_home,
             plugin_root=REPO_ROOT / ".codex-plugin" / "generated" / "agent-engineering",
-            wheel=DAR_RUNTIME_WHEEL,
+            wheel=dar_runtime_wheel,
             package_name="m44-isolated-actors",
             workflow_id="m44-isolated-actors",
             author_prompt="Author the declared DAR document-summary workflow.",

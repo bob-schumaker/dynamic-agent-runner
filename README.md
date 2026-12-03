@@ -1,5 +1,7 @@
 # dynamic-agent-runner
 
+Source repository: [bob-schumaker/dynamic-agent-runner](https://github.com/bob-schumaker/dynamic-agent-runner).
+
 `dynamic-agent-runner` is a Python library for running generated agent workflows
 from agent-development artifacts.
 
@@ -84,6 +86,13 @@ Known configuration:
 - the CLI console script is `dynamic-agent-runner`
 
 ## Planning Artifacts
+
+## GitHub Release Wheels
+
+CI builds and installs the wheel, runs pytest and Ruff on Python 3.13 and 3.14,
+and builds the committed Sphinx pages. To create a GitHub Release with a wheel,
+push a `v<version>` tag matching `[project].version` in `pyproject.toml`. The
+release job runs only after both CI matrix jobs pass.
 
 The full spec inventory and completion matrix live in
 [`specs/README.md`](specs/README.md). The primary runtime SDD artifacts live
@@ -171,11 +180,17 @@ Native providers have opt-in caller-owned protocol factories. Construct the
 native adapter with its resolved model/material configuration, then wrap that
 immutable binding:
 
+Install the separate adapter package in the same environment before running
+this example:
+
+```bash
+python -m pip install \
+  "dynamic-agent-adapters @ git+https://github.com/bob-schumaker/dynamic-agent-adapters.git@13b39739829f21c8169ba7033c82b3747c0f7398"
+```
+
 ```python
-from dynamic_agent_runner import (
-    create_llama_cpp_external_adapter,
-    create_llama_cpp_local_adapter,
-)
+from dynamic_agent_runner import create_llama_cpp_local_adapter
+from dynamic_agent_adapters import create_llama_cpp_external_adapter
 
 native = create_llama_cpp_local_adapter(resolved_llama_config)
 model_adapter = create_llama_cpp_external_adapter(
@@ -184,10 +199,10 @@ model_adapter = create_llama_cpp_external_adapter(
 )
 ```
 
-The Apple factory is async-only; llama.cpp is sync and is worker-offloaded by
-the existing façade; MLX offers matching sync and async factories. Factories
-derive the model identity and capabilities from the native binding, and reject
-unsupported structured output or tools before dispatch. Native loading,
+The adapter package exposes an async-only Apple factory, a sync llama.cpp
+factory, and matching sync/async MLX factories. They derive model identity and
+capabilities from the native binding, and reject unsupported structured output
+or tools before dispatch. Native loading,
 downloads, lifecycle, registry install/remove, streaming, embeddings, and
 callback-based Apple tools remain outside this migration and stay on their
 existing provider paths.
@@ -350,7 +365,7 @@ For a direct BYOM adapter with strict single-model identity and no registry or
 CLI lifecycle, use the explicit external factory:
 
 ```python
-from dynamic_agent_runner import (
+from dynamic_agent_adapters import (
     OpenAICompatibleExternalConfig,
     create_openai_compatible_external_adapter,
 )
@@ -448,18 +463,18 @@ streaming public APIs, conversion, and server lifecycle helpers remain separate
 unsupported feature surfaces.
 
 For the pinned `mlx-community/Qwen3-4B-Instruct-2507-nvfp4` artifact at
-revision `111ab717db337468c86004a79bd9df19c6e3986d`, DAR also ships explicit
-sync and async convenience helpers. Load that exact local model first, then
-pass its pair to `create_qwen3_mlx_local_adapter` or
+revision `111ab717db337468c86004a79bd9df19c6e3986d`, the adapter package
+provides explicit sync and async convenience helpers. Load that exact local
+model first, then pass its pair to `create_qwen3_mlx_local_adapter` or
 `create_qwen3_mlx_local_async_adapter`; the configuration must use
 `PINNED_QWEN3_MLX_MODEL_ID` as `expected_model_id`:
 
 ```python
 from mlx_lm import load
 
-from dynamic_agent_runner import (
+from dynamic_agent_runner import MLXLocalModelConfig
+from dynamic_agent_adapters import (
     PINNED_QWEN3_MLX_MODEL_ID,
-    MLXLocalModelConfig,
     create_qwen3_mlx_local_adapter,
     create_qwen3_mlx_local_async_adapter,
 )
@@ -483,7 +498,7 @@ qwen3_async_adapter = create_qwen3_mlx_local_async_adapter(
 )
 ```
 
-This helper owns strict parsing of exactly one pure native
+The adapter helper owns strict parsing of exactly one pure native
 `<tool_call>…</tool_call>` envelope. It accepts only an omitted `tool_choice`;
 mixed prose, malformed envelopes, duplicate JSON keys, and non-object arguments
 fail before a tool is dispatched. It does not detect arbitrary Qwen models or
@@ -777,12 +792,12 @@ Receipts bind the profile digest, adapter identity, package/material lock, and
 required descriptor or converter digests. A receipt for one cell cannot prove
 support for another adapter, package revision, material closure, or host.
 
-Synthetic Fastmail, embedding, structured-output, stateful-context, and
-tool-pack rows use controlled local collaborators. The floorplan MPS completion
-route is separately operator-gated and records only redacted bounded evidence.
-The current record contains one authorized floorplan receipt; no Fastmail live
-receipt is recorded. A future Fastmail probe requires a new explicit
-authorization and emits its own redacted receipt.
+Synthetic embedding, structured-output, stateful-context, and
+tool-pack rows use controlled local collaborators. Floorplan MPS completion
+probes and their redacted receipts are maintained in the examples repository.
+Fastmail's accepted read-only receipts are maintained in the
+[examples-owned triage corpus](https://github.com/bob-schumaker/dynamic-agent-examples/blob/3a44c411dd9e7bece90e4c0eba1263c1a217f892/specs/fastmail-inbox-triage/validation.md).
+Every future Fastmail probe requires new explicit authorization.
 
 ## CLI Usage
 

@@ -195,7 +195,7 @@
     {
       "disposition": "private_module_support",
       "output_path": "references/modules/general-agent-development/references/agent-runtime-package.md",
-      "sha256": "cc620de9d26fce564f68a2189f7685dda751e72c2bea3db9884d4892e945d731",
+      "sha256": "d6edbd17e7590bed070b28a2cd6c1300b73a112e3660cecf8a888f051a44e058",
       "source_path": "payload/general-agent-development/references/agent-runtime-package.md"
     },
     {
@@ -411,7 +411,7 @@
     {
       "disposition": "module_instruction",
       "output_path": "skills/agent-development/references/modules/general-agent-development/instructions.md",
-      "sha256": "ba7c2f3756a0e0b4bba2d5dcd17238fb2f3cebad875873a61a376c2ed4941d5d",
+      "sha256": "953b01de9ecbd99374c22bac4ea8182a525a53c09e62b7bb982f32593f4ad1fb",
       "source_path": "skills/general-agent-development/SKILL.md"
     }
   ],

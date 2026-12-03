@@ -1030,9 +1030,10 @@ same follow-up evaluation and run receipt.
 - [x] Run focused decision-model, validation, and executor tests and Ruff. The
   focused decision/local-model/client seam run passes; the exact route-policy
   and score-semantics contract is recorded in `validation.md`.
-- [ ] Complete a clean full-suite run. The current full run is blocked by the
-  unrelated macOS sandbox-exec and M4.4 harness failures recorded in
-  `validation.md`.
+- [x] Complete a clean full-suite run. On 2026-11-29 the full DAR source suite
+  passed: 3,260 passed, 4 skipped, 7 deselected. Earlier macOS sandbox-exec and
+  M4.4 harness failures remain historical evidence in `validation.md`; see the
+  DMS-18/DMS-19 full-suite closeout entry.
 
 ## DMS-19 Caller-Owned llama.cpp Capability Surface
 
@@ -1089,9 +1090,10 @@ same follow-up evaluation and run receipt.
 - [x] Run focused local-model, OpenAI/client-seam, decision-contract, and
   executor tests and Ruff. Record capability coverage, unsupported surfaces,
   and the no-server boundary in `validation.md`.
-- [ ] Complete a clean full-suite run. The current full run is blocked by the
-  unrelated macOS sandbox-exec and M4.4 harness failures recorded in
-  `validation.md`.
+- [x] Complete a clean full-suite run. On 2026-11-29 the full DAR source suite
+  passed: 3,260 passed, 4 skipped, 7 deselected. Earlier macOS sandbox-exec and
+  M4.4 harness failures remain historical evidence in `validation.md`; see the
+  DMS-18/DMS-19 full-suite closeout entry.
 
 ## Readiness Disposition — DMS-18 and DMS-19
 

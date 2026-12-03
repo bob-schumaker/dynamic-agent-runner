@@ -53,8 +53,10 @@ Chat Completions-shaped `completion(...)` / `acompletion(...)` APIs.
 ## Technical Approach
 
 1. Make the required OpenAI-compatible transport available in every DAR install
-   through the upstream LiteLLM dependency. The dependency constraint is
-   `^1.97.0` and the resolved release is 1.98.0; the bundled fallback is retired.
+   through the upstream LiteLLM dependency. The initial Slice L1 constraint was
+   `^1.97.0` (resolved to 1.98.0); the current runner baseline is
+   `>=1.112.0,<1.113.0` (resolved to 1.112.1 on 2026-12-02). The bundled
+   fallback is retired.
 2. Add small sync/async LiteLLM provider classes or client shims that satisfy
    the existing provider protocols.
 3. Add package-owned request translation from `OpenAIModelRequest` to LiteLLM
