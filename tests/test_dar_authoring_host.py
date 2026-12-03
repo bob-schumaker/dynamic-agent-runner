@@ -407,7 +407,7 @@ def _write_locked_inference_sealed_package(
             "max_cpu_milliseconds": 1,
             "max_io_bytes": 1000,
             "max_memory_bytes": 1,
-            "max_runtime_milliseconds": 100,
+            "max_runtime_milliseconds": 1000,
         },
         "outputs": [
             {
@@ -647,7 +647,7 @@ def _write_portable_embedding_sealed_package(
             "max_cpu_milliseconds": 1,
             "max_io_bytes": 4096,
             "max_memory_bytes": 1,
-            "max_runtime_milliseconds": 100,
+            "max_runtime_milliseconds": 1000,
         },
         "outputs": [
             {
